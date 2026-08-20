@@ -13,7 +13,7 @@ form binding, so you depend only on what you use.
 
 | Import | Responsibility |
 | --- | --- |
-| `github.com/tedla-brandsema/valex` | The engine: the `Validator[T]` interface and `ValidatorFunc[T]` adapter, the `ValidatedValue[T]` wrapper, `MustValidate`, the `val` struct tag (`ValidateStruct`), `RegisterDirective` / `MustRegisterDirective`, and re-exported error types. |
+| `github.com/tedla-brandsema/valex` | The engine: programmatic validators, the `val` struct tag, isolated `Registry` values, first-error and accumulated validation (`ValidateStruct` / `ValidateStructAll`), field-keyed errors, directive registration, and re-exported error types. |
 | `github.com/tedla-brandsema/valex/validators` | A catalog of ready-made `val` directives (ranges, lengths, URLs, emails, IPs, time, JSON/XML, regex, …). Directives are **opt-in** — you register the ones you want. |
 | `github.com/tedla-brandsema/valex/forms` | Bind `net/http` request values into structs and validate them. Kept separate so the core engine never imports `net/http`. |
 
@@ -22,6 +22,8 @@ form binding, so you depend only on what you use.
 * **Generic validators** — define type-safe validators via the `Validator[T]` interface or the `ValidatorFunc[T]` adapter.
 * **Validated value wrapper** — `ValidatedValue[T]` only stores values that pass validation.
 * **Tag-based validation** — validate struct fields with the `val` tag and `ValidateStruct`.
+* **Isolated registries** — use `NewRegistry` when a library, test, or process needs its own directive set.
+* **Accumulated field errors** — use `ValidateStructAll` and `FieldErrors` to report every invalid field at once.
 * **Opt-in directive catalog** — register only the directives you need from `valex/validators`.
 * **Custom directives** — extend the `val` tag with `RegisterDirective` (or `MustRegisterDirective` to fail fast at startup).
 * **HTTP form binding** — parse and validate requests with `valex/forms`.
@@ -104,6 +106,12 @@ func main() {
 See the [`validators`](https://pkg.go.dev/github.com/tedla-brandsema/valex/validators)
 package for the full catalog, or the [table below](#built-in-directives).
 
+The package-level functions share a process-wide default registry. Libraries and
+tests that need isolation can create a `Registry` with `NewRegistry`, register
+directives with `RegisterDirectiveTo` / `MustRegisterDirectiveTo`, and call the
+registry's `ValidateStruct` or `ValidateStructAll` method. Use `FieldErrors` to
+flatten an accumulated error by struct field path.
+
 ## Custom directives
 
 A directive is any `tagex.Directive[T]` — implement `Name`, `Mode`, and `Handle`,
@@ -146,9 +154,16 @@ func main() {
 
 `valex/forms` binds request values into a struct using `field` tags, then validates
 the `val` tags. `forms.New` calls `request.ParseForm`, which reads both POST bodies
-and URL query parameters (so GET requests work too). `forms.Validate` is a convenience
-wrapper that returns a `*forms.Error` carrying an HTTP status code; `forms.Bind` binds
-without validating when you are outside an HTTP handler.
+and URL query parameters (so GET requests work too). `forms.Validate` is the
+first-error convenience wrapper; `forms.ValidateAll` accumulates binding and
+validation failures for `forms.FieldErrors`. `forms.NewWith`,
+`forms.ValidateWith`, and `forms.ValidateAllWith` accept an isolated
+`*valex.Registry`. `forms.Bind` binds without validating when you are outside an
+HTTP handler.
+
+Leave the positional request key empty to use the Go field name (`field:""` or
+`field:",max=2"`). Field-level input and validation failures return HTTP 422;
+request parsing and invalid trusted `field` tag configuration return HTTP 400.
 
 ```go
 type Signup struct {
@@ -167,6 +182,10 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	// ... use in
 }
 ```
+
+For every invalid field at once, call `ValidateStructAll` (or
+`forms.ValidateAll`) and pass its error to the corresponding `FieldErrors`
+function. Map keys are Go struct field paths, not form request keys.
 
 ## Error handling
 
@@ -194,6 +213,7 @@ Runnable programs in [examples/](examples/) — run one with `go run ./examples/
 - [programmatic](examples/programmatic/) — validate values in code with `ValidatorFunc` and `ValidatedValue`, no tags.
 - [validate-struct](examples/validate-struct/) — register catalog directives and validate a struct with the `val` tag.
 - [custom-directive](examples/custom-directive/) — extend the `val` tag with your own directive.
+- [chained](examples/chained/) — normalize and validate one field with a left-to-right directive chain.
 - [forms](examples/forms/) — bind and validate an `net/http` request with `valex/forms`.
 
 ## Documentation
@@ -202,9 +222,9 @@ Full documentation is in [docs/](docs/index.md):
 
 - [Quick start](docs/quick-start.md) — install, register a directive, validate a struct.
 - [Programmatic validation](docs/programmatic.md) — `Validator[T]`, `ValidatorFunc[T]`, `ValidatedValue[T]`, `MustValidate`.
-- [Struct-tag validation](docs/struct-tags.md) — the `val` tag, the validators catalog, and custom directives.
-- [HTTP forms](docs/forms.md) — bind and validate `net/http` requests.
-- [Errors](docs/errors.md) — the re-exported typed error model.
+- [Struct-tag validation](docs/struct-tags.md) — the `val` tag, registries, accumulated validation, the catalog, and custom directives.
+- [HTTP forms](docs/forms.md) — bind and validate requests with isolated registries or accumulated errors.
+- [Errors](docs/errors.md) — inspect typed failures and flatten accumulated errors by field path.
 
 Package reference and Go testable examples render on
 [pkg.go.dev](https://pkg.go.dev/github.com/tedla-brandsema/valex). Working notes

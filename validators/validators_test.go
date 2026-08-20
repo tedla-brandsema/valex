@@ -55,6 +55,33 @@ func TestFloat64RangeValidator(t *testing.T) {
 	}
 }
 
+// CmpRangeValidator is programmatic-only — it has no Handle method and so never
+// reaches the "val" tag, which is why the catalog tests do not touch it.
+func TestCmpRangeValidator(t *testing.T) {
+	t.Run("int", func(t *testing.T) {
+		v := &CmpRangeValidator[int]{Min: 10, Max: 20}
+		for _, tc := range []struct {
+			input int
+			ok    bool
+		}{{15, true}, {10, true}, {20, true}, {9, false}, {21, false}} {
+			if ok := v.Validate(tc.input) == nil; ok != tc.ok {
+				t.Errorf("%T(%d): expected ok=%v, got ok=%v", *v, tc.input, tc.ok, ok)
+			}
+		}
+	})
+	t.Run("string", func(t *testing.T) {
+		v := &CmpRangeValidator[string]{Min: "b", Max: "d"}
+		for _, tc := range []struct {
+			input string
+			ok    bool
+		}{{"c", true}, {"b", true}, {"d", true}, {"a", false}, {"e", false}} {
+			if ok := v.Validate(tc.input) == nil; ok != tc.ok {
+				t.Errorf("%T(%q): expected ok=%v, got ok=%v", *v, tc.input, tc.ok, ok)
+			}
+		}
+	})
+}
+
 func TestNonZeroValidator(t *testing.T) {
 	t.Run("int", func(t *testing.T) {
 		v := &NonZeroValidator[int]{}
@@ -241,6 +268,7 @@ func TestUrlValidator(t *testing.T) {
 	}{
 		{"https://www.example.com", true},
 		{"ftp://example.com", true}, // Acceptable as a valid URL scheme.
+		{"/relative/path", false},
 		{"invalid-url", false},
 		{"", false},
 	}

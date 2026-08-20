@@ -12,13 +12,27 @@ breaking change bumps the **minor** version (`0.x.0`) and is called out below
 under *Changed* or *Removed* with a migration note; patch releases (`0.x.y`) are
 additive or fixes only. Pin a version.
 
-`1.0` will mean the public surface — `Validator`, `ValidatorFunc`,
-`ValidatedValue`, `MustValidate`, `ValidateStruct`, `RegisterDirective`,
-`MustRegisterDirective`, the re-exported error types, the `valex/validators`
-catalog tag names, and the `valex/forms` API — is frozen, and breaking changes
-thereafter require a major bump.
+`1.0` will mean the public surface — programmatic validators, registries,
+first-error and accumulated struct validation, directive registration,
+field-keyed and re-exported errors, the `valex/validators` catalog tag names,
+and the `valex/forms` API — is frozen, and breaking changes thereafter require
+a major bump.
 
 ## [Unreleased]
+
+### Fixed
+- `forms` now honors the documented default request key for `field` tags: an
+  empty positional key uses the Go struct field name. Both `field:""` and tags
+  containing only options, such as `field:",max=2"`, now work as documented.
+- Corrected the `forms` package documentation to match the existing status
+  mapping: field-level binding failures return 422, while request parse failures
+  and malformed `field` tags return 400.
+- Invalid `field` tag configuration such as `max=0` or a default value that
+  cannot convert to the destination type now returns 400 instead of being
+  misclassified as a field-level 422. These trusted configuration failures are
+  omitted from `FieldErrors`.
+- `UrlValidator` now rejects absolute paths such as `/relative/path`, enforcing
+  its documented contract that values must be absolute URLs.
 
 ## [0.3.0] - 2026-06-27
 

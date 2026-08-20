@@ -4,33 +4,6 @@ Working notes for valex. Completed work lives in git history, not here. Checkbox
 = actionable; the prose under each item is the *why*, so the reasoning survives
 even when the original conversation doesn't.
 
-## In Progress
-
-v0.2.0, driven by third-party review feedback (the three things most likely to
-bite an adopter):
-
-- [x] **Instance API for isolation (`NewRegistry`), core *and* forms.** Done.
-  `valex.NewRegistry` gives an independent directive set with `RegisterDirectiveTo`
-  / `MustRegisterDirectiveTo` and a `ValidateStruct` method; the package-level
-  functions now wrap a default registry. `forms.NewWith` / `forms.ValidateWith`
-  take a `*valex.Registry`, so isolated form validation is one call and keeps the
-  `*forms.Error` status wrapping (the original deferral warned forms would need
-  this — it's now covered, not just core). Fixes the test-isolation footgun and
-  lets two differently-configured validators coexist in one process.
-
-- [x] **Field-keyed multiple errors (the headline).** Done, tagex-first. tagex
-  v0.4.1 added `ProcessStructAll` (accumulate, returns `errors.Join` of the typed
-  per-field errors). valex surfaces it as `ValidateStructAll` (+ `Registry`
-  method) and `FieldErrors(err) map[string]error`; `forms.ValidateAll` /
-  `ValidateAllWith` accumulate binding *and* validation, and `forms.FieldErrors`
-  merges them, bind error winning on a same-field collision. Keys are struct
-  field paths (the only unambiguous key — request keys collide on nested
-  `field:"id"`). Field-level binding failures now map to 422 (input problem),
-  while a malformed `field` tag stays 400 (developer error).
-
-- [x] **Fuzz the `forms` binding path.** Done — `FuzzBind` over adversarial
-  `url.Values`, ~900k execs, no crashers.
-
 ## Backlog
 
 - [ ] **Request-key keying for `forms.FieldErrors` (follow-up to field-keyed errors).**

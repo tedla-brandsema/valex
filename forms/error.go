@@ -44,11 +44,16 @@ func (e *Error) StatusCode() int {
 // (Unprocessable Entity) for field-level problems — a validation failure
 // (*valex.TagError) or a binding failure (*bindError, including a missing
 // required field) — and 400 (Bad Request) for everything else, notably a request
-// that could not be parsed at all. A field-level error is 422 whether or not a
-// neighbor also failed.
+// that could not be parsed or invalid trusted "field" tag configuration.
+// Configuration errors take precedence when errors.Join also contains field-level
+// failures; otherwise a field-level error is 422 whether or not a neighbor failed.
 func Status(err error) int {
 	if err == nil {
 		return http.StatusOK
+	}
+	var configErr *fieldConfigError
+	if errors.As(err, &configErr) {
+		return http.StatusBadRequest
 	}
 	var tagErr *valex.TagError
 	if errors.As(err, &tagErr) {

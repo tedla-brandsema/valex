@@ -117,6 +117,18 @@ type bindError struct {
 func (e *bindError) Error() string { return fmt.Sprintf("form field %q: %v", e.Field, e.Err) }
 func (e *bindError) Unwrap() error { return e.Err }
 
+// fieldConfigError marks trusted field-tag configuration failures so Status can
+// keep them at 400 even when ValidateAll joins them with field-level 422 errors.
+type fieldConfigError struct {
+	Field string
+	Err   error
+}
+
+func (e *fieldConfigError) Error() string {
+	return fmt.Sprintf("form field %q configuration: %v", e.Field, e.Err)
+}
+func (e *fieldConfigError) Unwrap() error { return e.Err }
+
 // bindFormValues binds into dst, stopping at the first field error.
 func bindFormValues(dst any, values url.Values) error {
 	val, err := pointerStruct(dst)
@@ -150,8 +162,8 @@ func pointerStruct(v any) (reflect.Value, error) {
 }
 
 // bindStructFields binds val's "field"-tagged fields. When errs is nil it stops
-// at the first error; when non-nil, each field error accumulates into it (as a
-// *bindError) and binding continues.
+// at the first error; when non-nil, each binding or configuration error
+// accumulates into it and binding continues.
 func bindStructFields(val reflect.Value, values url.Values, path string, errs *[]error) error {
 	for n := 0; n < val.NumField(); n++ {
 		field := val.Type().Field(n)
@@ -199,28 +211,36 @@ func bindStructFields(val reflect.Value, values url.Values, path string, errs *[
 // bindField binds one "field"-tagged struct field from values. Input-driven
 // failures (type mismatch, too many values, a missing required value) are
 // returned as a *bindError keyed by fieldPath — Status maps those to 422 and
-// FieldErrors surfaces them. Failures from a malformed field tag itself
-// (splitFormTag, ProcessParams) are developer errors, returned unwrapped, so
-// Status maps them to 400 and FieldErrors omits them.
+// FieldErrors surfaces them. Invalid field-tag configuration (syntax,
+// parameters, max, or default conversion) is a developer error, marked with
+// *fieldConfigError so Status maps it to 400 and FieldErrors omits it.
 func bindField(field reflect.StructField, fieldValue reflect.Value, values url.Values, fieldPath string) error {
 	args, err := splitFormTag(field.Tag.Get("field"))
 	if err != nil {
-		return err
+		return &fieldConfigError{Field: fieldPath, Err: err}
 	}
 	var directive fieldDirective
 	if err := tagex.ProcessParams(&directive, args); err != nil {
-		return err
+		return &fieldConfigError{Field: fieldPath, Err: err}
 	}
 
 	key := strings.TrimSpace(directive.Key)
 	if key == "" {
 		key = field.Name
 	}
+	if directive.Max <= 0 {
+		return &fieldConfigError{Field: fieldPath, Err: fmt.Errorf("invalid max %d", directive.Max)}
+	}
 
 	raw, ok := values[key]
 	if !ok || len(raw) == 0 || raw[0] == "" {
-		if err := applyDefaultOrRequired(fieldValue, directive); err != nil {
-			return &bindError{Field: fieldPath, Err: err}
+		if directive.Required {
+			return &bindError{Field: fieldPath, Err: ErrFieldRequired}
+		}
+		if strings.TrimSpace(directive.DefaultValue) != "" {
+			if err := setValueFromRaw(fieldValue, []string{directive.DefaultValue}); err != nil {
+				return &fieldConfigError{Field: fieldPath, Err: fmt.Errorf("invalid default: %w", err)}
+			}
 		}
 		return nil
 	}
@@ -233,22 +253,7 @@ func bindField(field reflect.StructField, fieldValue reflect.Value, values url.V
 	return nil
 }
 
-func applyDefaultOrRequired(fieldValue reflect.Value, directive fieldDirective) error {
-	if directive.Required {
-		return ErrFieldRequired
-	}
-	if strings.TrimSpace(directive.DefaultValue) != "" {
-		if err := setValueFromRaw(fieldValue, []string{directive.DefaultValue}); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func enforceMax(raw []string, max int) error {
-	if max <= 0 {
-		return fmt.Errorf("invalid max %d", max)
-	}
 	if len(raw) > max {
 		return fmt.Errorf("too many values (%d), max %d", len(raw), max)
 	}
@@ -257,9 +262,6 @@ func enforceMax(raw []string, max int) error {
 
 func splitFormTag(tagVal string) (map[string]string, error) {
 	parts := strings.Split(tagVal, ",")
-	if len(parts) == 0 || strings.TrimSpace(parts[0]) == "" {
-		return nil, fmt.Errorf("field tag value is required")
-	}
 
 	args := make(map[string]string)
 	args["key"] = strings.TrimSpace(parts[0])

@@ -44,12 +44,16 @@
 //	required  false    report ErrFieldRequired when the value is missing or empty
 //	default   -        value to bind when the field is missing or empty
 //
+// Leave the positional key empty to use the Go field name: field:"" binds from
+// that field's name, while field:",max=2" also applies the max option.
+//
 // # Errors
 //
 // Validate wraps failures in *Error, whose StatusCode reports an HTTP status:
-// 400 for binding and parse problems, 422 for validation failures and missing
-// required fields. Status exposes the same mapping for an arbitrary error, and
-// ErrFieldRequired is returned for missing required fields. Validation failures
-// are the error types re-exported by the valex package, so they can be inspected
-// with errors.As / errors.Is without importing tagex.
+// 422 for field-level binding or validation failures, and 400 for request parse
+// failures or invalid "field" tag configuration. Status exposes the same mapping
+// for an arbitrary error, and ErrFieldRequired is returned for missing required
+// fields. Validation failures are the error types re-exported by the valex
+// package, so they can be inspected with errors.As / errors.Is without importing
+// tagex.
 package forms

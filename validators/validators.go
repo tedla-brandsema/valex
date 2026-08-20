@@ -253,8 +253,14 @@ type UrlValidator struct{}
 
 // Validate checks whether the value is a valid URL.
 func (v *UrlValidator) Validate(val string) error {
-	_, err := url.ParseRequestURI(val)
-	return err
+	u, err := url.ParseRequestURI(val)
+	if err != nil {
+		return err
+	}
+	if !u.IsAbs() {
+		return fmt.Errorf("URL %q is not absolute", val)
+	}
+	return nil
 }
 
 // Name returns the directive identifier.

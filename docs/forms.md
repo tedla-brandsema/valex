@@ -59,6 +59,10 @@ The first token is the request key; the rest are `key=value` options:
 | `required` | `false` | report `ErrFieldRequired` when the value is missing or empty |
 | `default` | — | value to bind when the field is missing or empty |
 
+Leave the positional key empty to use the Go field name: `field:""` binds from
+that field's name, while `field:",max=2"` uses the field name and applies the
+option.
+
 ```go
 type Search struct {
 	Q      string   `field:"q,required=true"`
@@ -90,11 +94,13 @@ you want to separate parsing from validation.
 | `StatusCode()` | the HTTP status |
 
 `forms.Status(err)` maps errors to a status: **422** for field-level problems —
-a validation failure (`*valex.TagError`) or a binding failure (a value that can't
-convert to the field type, too many values, a missing required field) — and
-**400** for a request that couldn't be parsed at all, or a malformed `field` tag
-(a developer error). A field-level error is 422 whether or not a neighbor also
-failed. Because the wrapped errors are the types [valex re-exports](errors.md),
+a validation failure (`*valex.TagError`) or a binding failure caused by submitted
+input (a value that can't convert to the field type, too many values, a missing
+required field) — and **400** for a request that couldn't be parsed or invalid
+`field` tag configuration (syntax, parameters, `max`, or `default`). A
+configuration error takes precedence when `ValidateAll` joins it with
+field-level failures; otherwise a field-level error remains 422 when a neighbor
+also fails. Because the wrapped errors are the types [valex re-exports](errors.md),
 inspect them with `errors.As` without importing `tagex`.
 
 ### Every error at once
@@ -114,7 +120,7 @@ if err := forms.ValidateAll(r, &in); err != nil {
 field path (`Name`, `Address.Zip` — not the request key; translate when
 rendering). When a field fails both — e.g. `age=abc` on an `int` with a range
 rule — the binding error wins, since "not a number" is the actionable message.
-Non-field errors (an unparseable request) are omitted, so keep `err` itself
+Request-level and configuration errors are omitted, so keep `err` itself
 authoritative and render the map on top.
 
 ## Lifecycle hooks
