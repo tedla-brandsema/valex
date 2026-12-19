@@ -37,7 +37,7 @@ stored value, write a custom directive or return form feedback.
 
 ## Architecture
 
-[Trace the same age check](architecture.md) from a direct method call or a tagged field.
+[Explore the package structure](architecture.md), the two validation paths and the boundary between HTTP binding and validation.
 
 ## Versions
 

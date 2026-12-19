@@ -165,7 +165,7 @@ func TestLocalLinks(t *testing.T) {
 		}
 	}
 	t.Logf("%d relative links across %d pages including README", count, len(pages)+1)
-	for _, file := range []string{"assets/packages.svg", "assets/execution.svg", "assets/signup.svg"} {
+	for _, file := range []string{"assets/dependencies.svg", "assets/packages.svg", "assets/execution.svg", "assets/signup.svg"} {
 		if !seen[filepath.Join(root, file)] {
 			t.Errorf("unlinked diagram %s", file)
 		}
