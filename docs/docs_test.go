@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tedla-brandsema/valex"
 	"github.com/tedla-brandsema/valex/validators"
 )
 
@@ -63,13 +64,14 @@ func TestPublishedBlocks(t *testing.T) {
 	}
 	user, userOutput := example(t, "validate-struct")
 	signup, signupOutput := example(t, "signup")
-	_, programmatic := example(t, "programmatic")
+	untagged, untaggedOutput := example(t, "untagged")
+	direct, programmatic := example(t, "programmatic")
 	_, chained := example(t, "chained")
 	_, custom := example(t, "custom-directive")
 	_, forms := example(t, "forms")
 	pages := map[string]map[string]string{
-		"../README.md":   {"catalog": "### int\n" + strings.TrimRight(tables, "\n")},
-		"quick-start.md": {"struct": user, "struct-output": userOutput},
+		"../README.md":   {"direct": direct, "catalog": "### int\n" + strings.TrimRight(tables, "\n")},
+		"quick-start.md": {"untagged": untagged, "untagged-output": untaggedOutput, "struct": user, "struct-output": userOutput},
 		"cookbook.md":    {"signup": signup, "signup-output": signupOutput, "programmatic": programmatic, "chained": chained, "custom": custom, "forms": forms},
 	}
 	for path, blocks := range pages {
@@ -184,5 +186,23 @@ func TestDocumentedStringLength(t *testing.T) {
 		(&validators.MaxLengthValidator{Size: 3}).Validate(name) == nil ||
 		(&validators.LengthRangeValidator{Min: 4, Max: 4}).Validate(name) != nil {
 		t.Fatal("min, max and len should measure the four UTF-8 bytes in Zoë")
+	}
+}
+
+func TestSeatChecks(t *testing.T) {
+	seats := &validators.CompositeValidator[int]{
+		Validators: []valex.Validator[int]{
+			&validators.NonZeroValidator[int]{},
+			&validators.IntRangeValidator{Min: 1, Max: 100},
+		},
+	}
+	for n, want := range map[int]string{0: "value is zero", -1: "value -1 is out of range [1, 100]", 1: "", 100: "", 101: "value 101 is out of range [1, 100]"} {
+		var got string
+		if err := seats.Validate(n); err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Errorf("seats.Validate(%d) returned %q, want %q", n, got, want)
+		}
 	}
 }

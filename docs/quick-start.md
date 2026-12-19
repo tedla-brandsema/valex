@@ -1,10 +1,87 @@
-# Learn · Validate three users
+# Learn · Validate the same users two ways
 
-A signup requires a name of at least three bytes, an email address
-and an age between 0 and 120. Run `go run ./examples/validate-struct` from
-the repository root with Go 1.22 or later. To use the example in your own
-module, [install Valex](../README.md#installation) and save the program as
-`main.go`.
+A signup requires a name of at least three bytes, a valid email address
+and an age from 0 through 120. Choose either program. Both check the same
+three users. Run them from the repository root or [install Valex](../README.md#installation)
+and save one program as `main.go`.
+
+## Programmatic validation
+
+Run `go run ./examples/untagged`. The struct contains only data. A
+`ValidatorFunc[User]` takes the whole user, so you can also compare fields
+or select a rule at runtime. Here we call three ready-made validators in
+order and add the field name to each error ourselves.
+
+<!-- valex:untagged -->
+```go
+// Untagged checks a whole User in Go without registering directives.
+package main
+
+import (
+	"fmt"
+
+	"github.com/tedla-brandsema/valex"
+	"github.com/tedla-brandsema/valex/validators"
+)
+
+type User struct {
+	Name  string
+	Email string
+	Age   int
+}
+
+func main() {
+	name := &validators.MinLengthValidator{Size: 3}
+	email := &validators.EmailValidator{}
+	age := &validators.IntRangeValidator{Min: 0, Max: 120}
+
+	check := valex.ValidatorFunc[User](func(u User) error {
+		if err := name.Validate(u.Name); err != nil {
+			return fmt.Errorf("Name: %w", err)
+		}
+		if err := email.Validate(u.Email); err != nil {
+			return fmt.Errorf("Email: %w", err)
+		}
+		if err := age.Validate(u.Age); err != nil {
+			return fmt.Errorf("Age: %w", err)
+		}
+		return nil
+	})
+
+	users := []User{
+		{Name: "Gopher", Email: "gopher@example.com", Age: 30},
+		{Name: "Al", Email: "gopher@example.com", Age: 30},
+		{Name: "Gopher", Email: "gopher@example.com", Age: 200},
+	}
+	for _, u := range users {
+		if err := check.Validate(u); err != nil {
+			fmt.Printf("%q invalid: %v\n", u.Name, err)
+			continue
+		}
+		fmt.Printf("%q valid\n", u.Name)
+	}
+}
+```
+<!-- end -->
+
+<!-- valex:untagged-output -->
+```text
+"Gopher" valid
+"Al" invalid: Name: value Al is shorter than minimum length 3
+"Gopher" invalid: Age: value 200 is out of range [0, 120]
+```
+<!-- end -->
+
+The first error ends the check because the function returns at that point.
+You can change the order or collect errors yourself. If all you need is the
+age check, call `age.Validate(200)` directly. See [programmatic validation](programmatic.md)
+for composition and guarded assignment.
+
+## Tag-based validation
+
+Run `go run ./examples/validate-struct`. This time the bounds live on the
+fields. Tagex reads them and dispatches the registered directives. Compare
+the resulting field and directive names with the errors above.
 
 ## Register the rules
 
@@ -76,7 +153,7 @@ an integer. Find the type and parameters for each in [the catalog](struct-tags.m
 
 ## Try two failures
 
-Give the second user an age of 200 as well. `ValidateStruct` still reports
+Give the second user an age of 200 in both programs. The Go function returns at the name check. `ValidateStruct` still reports
 `Name` first. Use `ValidateStructAll` and inspect [field errors](errors.md#collecting-every-field-error)
 to get both paths. For a live comparison, [run the signup form](cookbook.md#report-form-errors).
 

@@ -1,5 +1,8 @@
 # Struct-tag validation
 
+Use tags when you want the field declaration to carry its rules. You can also
+[validate the same struct in Go](quick-start.md#programmatic-validation).
+
 Tag a struct field with `val` and `ValidateStruct` walks the struct, runs the
 named directive on each tagged field, and returns the first failure.
 
@@ -116,7 +119,8 @@ The tables describe the current checkout. The absolute URL check for
 
 `valex/validators` provides ready-made directives, grouped by the field type they
 validate. The **Registers** column is the type you pass to
-`valex.RegisterDirective`.
+`valex.RegisterDirective`. For [direct calls](programmatic.md#ready-made-validators),
+configure that type in Go and call `Validate` without registering it.
 
 ### int
 

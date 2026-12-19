@@ -1,5 +1,8 @@
-// Package validators provides a catalog of ready-made validation directives for
-// the valex engine.
+// Package validators provides checks you can call directly or use as
+// directives on tagged fields. Direct calls require no registration.
+//
+//	age := &validators.IntRangeValidator{Min: 0, Max: 120}
+//	err := age.Validate(200)
 //
 // Directives are opt-in: importing this package registers nothing on its own.
 // Register the ones you need against valex's "val" tag with

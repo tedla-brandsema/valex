@@ -21,6 +21,8 @@ a major bump.
 ## [Unreleased]
 
 ### Added
+- Side-by-side examples of checking the same users in Go and with optional
+  `val` tags, with expected output for both approaches.
 - Illustrated guides to package boundaries, directive chains and HTTP form errors.
 - An executable signup comparison, a hook-order regression test and checks for
   example output, generated documentation, SVGs and links.

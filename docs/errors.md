@@ -1,5 +1,12 @@
 # Errors
 
+With [programmatic validation](programmatic.md), your validator decides
+what error to return. `ValidatorFunc.Validate` passes it through unchanged.
+`ValidatedValue.Set` returns that same error on rejection and returns
+`valex.ErrNoValidator` if the validator is missing.
+
+## Tag and form errors
+
 `ValidateStruct` and the `valex/forms` helpers return structured, typed errors so
 callers can inspect *where* and *why* validation failed rather than matching
 strings. Use `errors.As` to reach a concrete type and `errors.Is` / `Unwrap` to

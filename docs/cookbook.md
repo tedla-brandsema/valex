@@ -20,6 +20,27 @@ Use [guarded assignment](programmatic.md#validatedvalue) for in-memory state.
 For incoming JSON, decode into an ordinary struct and validate it before
 replacing existing state.
 
+## Combine checks in Go
+
+Suppose a seat count must be between 1 and 100. Combine two validators
+without registering either one. `CompositeValidator` passes the same
+integer to each validator in order and returns the first error.
+
+```go
+seats := &validators.CompositeValidator[int]{
+    Validators: []valex.Validator[int]{
+        &validators.NonZeroValidator[int]{},
+        &validators.IntRangeValidator{Min: 1, Max: 100},
+    },
+}
+err := seats.Validate(0) // value is zero
+```
+
+Zero fails the first check. A negative count reaches the range check.
+To validate [an entire struct in Go](quick-start.md#programmatic-validation),
+use `ValidatorFunc[T]`, which accepts any type. `CompositeValidator[T]`
+requires an ordered type.
+
 ## Isolate a rule set
 
 Create a registry with `valex.NewRegistry()` when a library or test needs

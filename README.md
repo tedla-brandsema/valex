@@ -5,9 +5,9 @@
 [![Go Report Card](https://goreportcard.com/badge/github.com/tedla-brandsema/valex)](https://goreportcard.com/report/github.com/tedla-brandsema/valex)
 [![License:MIT](https://img.shields.io/badge/License-MIT-brightgreen.svg)](https://opensource.org/licenses/MIT)
 
-*Valex* is an extensible validation library for Go. It pairs a small, dependency-light
-validation **engine** with opt-in packages for a ready-made directive catalog and HTTP
-form binding, so you depend only on what you use.
+Valex validates Go values, including whole structs. **Struct tags are optional.**
+Call a validator directly in Go, or declare rules on fields with `val` tags
+and let Tagex walk the struct. Both approaches can use the same built-in checks.
 
 [Overview](docs/index.md) · [Learn](docs/quick-start.md) · [Reference](docs/index.md#reference) · [Cookbook](docs/cookbook.md) · [Architecture](docs/architecture.md)
 
@@ -18,31 +18,90 @@ run `go get github.com/tedla-brandsema/valex@v0.3.0`. The current checkout
 includes [unreleased fixes](CHANGELOG.md#unreleased) for HTTP binding,
 configuration errors and URL validation.
 
-## Try it
+## Programmatic validation
 
-Run `go run ./examples/validate-struct` from the repository root. The first
-user passes. The second fails a minimum length check. The third fails an age
-range check. [Follow the example](docs/quick-start.md) to see how to
-register exactly those rules.
+Call `Validate` on a ready-made validator or write your own `ValidatorFunc[T]`.
+You can pass any Go type as `T`, including an untagged struct. No directive
+registration is needed.
 
-| When you need to… | Use |
-| --- | --- |
-| Guard a value or check struct tags | [valex](docs/programmatic.md) |
-| Register ready-made validation rules | [valex/validators](docs/struct-tags.md#the-catalog) |
-| Bind and validate an HTTP request | [valex/forms](docs/forms.md) |
+<!-- valex:direct -->
+```go
+// Programmatic validates values in code with ValidatorFunc and ValidatedValue,
+// without any struct tags.
+package main
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/tedla-brandsema/valex"
+)
+
+func main() {
+	// A validator from a plain function: a nil return means valid.
+	positive := valex.ValidatorFunc[int](func(n int) error {
+		if n <= 0 {
+			return errors.New("must be positive")
+		}
+		return nil
+	})
+
+	// ValidatedValue only stores values that pass, leaving the previous value
+	// in place on failure.
+	v := valex.ValidatedValue[int]{Validator: positive}
+
+	if err := v.Set(42); err != nil {
+		fmt.Println("rejected 42:", err)
+	} else {
+		fmt.Println("stored:", v.Get())
+	}
+
+	if err := v.Set(-1); err != nil {
+		fmt.Println("rejected -1:", err)
+	}
+	fmt.Println("still:", v.Get())
+}
+```
+<!-- end -->
+
+Run `go run ./examples/programmatic` to see why the stored value stays 42.
+For a whole record, [check three users in Go](docs/quick-start.md#programmatic-validation)
+with `go run ./examples/untagged`.
+
+## Tag-based validation
+
+If you prefer to put rules on the fields, register the directives you use
+and call `valex.ValidateStruct(&user)` or `valex.ValidateStructAll(&user)`.
+For example, `val:"rangeint,min=0,max=120"` on an `int` field applies the
+same check as `(&validators.IntRangeValidator{Min: 0, Max: 120}).Validate(user.Age)`.
+
+Run `go run ./examples/validate-struct` to [check the same users with tags](docs/quick-start.md#tag-based-validation).
+For HTTP input, [forms.Bind](docs/forms.md) lets you apply your own checks
+after binding. `forms.Validate` combines binding with tag-based validation.
 
 ## Examples
 
-The [six runnable examples](examples/README.md) include a [signup comparison](examples/signup/)
+The [seven runnable examples](examples/README.md) include a [signup comparison](examples/signup/)
 that submits the same form in first-error and accumulated modes.
 See [pkg.go.dev](https://pkg.go.dev/github.com/tedla-brandsema/valex)
 for signatures and testable Go examples.
 
+## Programmatic validators
+
+The [validators package](docs/programmatic.md#ready-made-validators) provides
+three generic validators for direct use.
+
+| Validator | What it checks |
+| --- | --- |
+| `CmpRangeValidator[T]` | An ordered value falls within inclusive bounds. |
+| `NonZeroValidator[T]` | A value differs from its zero value. |
+| `CompositeValidator[T]` | Each rule passes for the same ordered value, stopping on the first failure. |
+
 ## Built-in directives
 
-The built-in rules are opt-in. Register each once on the registry that will
-validate your data. See [registration](docs/struct-tags.md#registering-directives)
-and [generic validators](docs/programmatic.md#ready-made-validators).
+Each validator below also has a `Validate` method. Configure its fields
+in Go for direct calls. For tags, [register the directive](docs/struct-tags.md#registering-directives)
+and supply its parameters in the tag.
 
 <!-- valex:catalog -->
 ### int

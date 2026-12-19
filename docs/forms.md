@@ -4,7 +4,11 @@
 struct's `val` tags. It is a separate package so the core engine never imports
 `net/http` — programs that only validate in code or by tag don't pull it in.
 
-Two tags are involved:
+To bind request values without running validation directives, use `forms.Bind` and
+pass the populated struct to [your own validator](programmatic.md). The `field` tag
+controls binding independently of the optional `val` rules.
+
+The combined helpers use two tags.
 
 - `field` maps a struct field to a request key and controls binding.
 - `val` (the engine's tag) validates the bound value.

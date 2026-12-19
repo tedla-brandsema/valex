@@ -1,5 +1,5 @@
-// Package valex is a small value-validation engine built on the tagex
-// struct-tag processor.
+// Package valex validates Go values, including whole structs.
+// Struct tags are optional. The tag-based workflow uses Tagex.
 //
 // Requires Go 1.22 or later.
 //
@@ -12,11 +12,10 @@
 //     an error instead of panicking); pass additional tagex.Tag values to
 //     ValidateStruct to process multiple tags in a single pass.
 //
-// The engine ships no directives of its own. Ready-made validators live in the
-// github.com/tedla-brandsema/valex/validators subpackage; register the ones you
-// need with MustRegisterDirective. HTTP request binding and validation live in the
-// github.com/tedla-brandsema/valex/forms subpackage, which keeps net/http out of
-// the core engine.
+// Call ready-made validators from github.com/tedla-brandsema/valex/validators
+// directly. For tag-based validation, register the directives you need.
+// The registry starts empty. HTTP request binding and validation live in
+// github.com/tedla-brandsema/valex/forms, keeping net/http out of the core.
 //
 // # Concurrency
 //

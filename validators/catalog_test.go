@@ -47,10 +47,16 @@ type catalogCase struct {
 	bad      any                 // must not validate
 }
 
+// Every built-in directive also supports direct validation of the same type.
+type catalogRule[T any] interface {
+	tagex.Directive[T]
+	valex.Validator[T]
+}
+
 // newCase builds a case for directive d. T — and so the field type — is
 // inferred from d's Handle method, which means a case can never be written
 // against a type the directive does not actually accept.
-func newCase[T any](d tagex.Directive[T], tag string, good, bad T) catalogCase {
+func newCase[T any](d catalogRule[T], tag string, good, bad T) catalogCase {
 	return catalogCase{
 		register: func(r *valex.Registry) { valex.MustRegisterDirectiveTo(r, d) },
 		typeName: reflect.TypeOf(d).Elem().Name(),

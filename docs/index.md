@@ -1,21 +1,23 @@
 # Valex overview
 
-Valex checks individual Go values, tagged structs and HTTP submissions.
-Start with the type of input you already have.
+Struct tags are optional. A struct is a Go value, so you can pass it
+directly to a validator just as you would an integer or a string.
+Choose where to express your rules.
 
-| Input | First choice | When to use it |
-| --- | --- | --- |
-| A value | `ValidatorFunc[T]` | Apply an ordinary Go function to one value. |
-| A value that must stay valid | `ValidatedValue[T].Set` | Keep the previous value if an update fails. |
-| A struct pointer | `ValidateStruct` | Stop at the first processing error. |
-| A struct with several editable fields | `ValidateStructAll` | Gather field failures in one pass. |
-| An HTTP request | `forms.Validate` or `forms.ValidateAll` | Bind request keys and check the resulting struct. |
+| I want to… | Use |
+| --- | --- |
+| Check a value or a whole record in Go | [Validator or ValidatorFunc](programmatic.md) |
+| Keep the previous value when an update fails | [ValidatedValue.Set](programmatic.md#validatedvalue) |
+| Declare rules on fields and stop at the first error | [ValidateStruct](struct-tags.md) |
+| Collect field failures from tags | [ValidateStructAll](errors.md#collecting-every-field-error) |
+| Bind HTTP input before running my own checks | [forms.Bind](forms.md) |
+| Bind HTTP input and run tag rules | [forms.Validate or forms.ValidateAll](forms.md) |
 
 ## Learn
 
-[Validate three users](quick-start.md), then [compare form validation modes](cookbook.md#report-form-errors).
-The examples use the same minimum length rule. The form adds a step that
-can fail before a field ever reaches that rule.
+Check three users [with plain Go](quick-start.md#programmatic-validation)
+or [with struct tags](quick-start.md#tag-based-validation). Compare where the
+age bounds are defined and who adds the field name to an error.
 
 ## Reference
 
@@ -35,8 +37,7 @@ stored value, write a custom directive or return form feedback.
 
 ## Architecture
 
-[Follow a call across package boundaries](architecture.md) to see how
-Valex combines its own registry and form binding with Tagex execution.
+[Trace the same age check](architecture.md) from a direct method call or a tagged field.
 
 ## Versions
 

@@ -1,26 +1,39 @@
 # Architecture · Where validation happens
 
-An application can check a Go value without importing an HTTP binder. It
-can also bind a request and validate the resulting struct with the same
-rules used by a batch importer. The separation rests on who owns each step.
+## One age rule, two entry points
 
-![The application selects optional forms and validators. Valex owns the registry. Tagex walks fields and dispatches the registered directives.](assets/packages.svg)
+The [two signup programs](quick-start.md) reject an age of 200 using
+the same `IntRangeValidator`. The difference is who selects the field,
+supplies the bounds and identifies the field in the error.
 
-| Component | Responsibility |
-| --- | --- |
-| Application | Select rules, choose a registry and decide when to persist a result. |
-| `valex` | Guard values, expose the `val` registry, select first or accumulated processing and index field errors. |
-| `valex/validators` | Supply ready-made checks. The application explicitly registers tag directives. |
-| `valex/forms` | Parse request values, bind `field` tags and combine binding and validation errors. |
-| Tagex | Apply parameters, traverse struct fields, dispatch directives and invoke hooks. |
+![Go code calls Validate directly. With tags, a Valex registry delegates to Tagex, which calls Handle. Both paths reach IntRangeValidator.Validate.](assets/packages.svg)
 
-A plain `ValidatedValue.Set` calls its validator directly. The tag machinery
-enters the picture when you validate a struct. The module pins Tagex v0.5.0.
+**Programmatic validation.** The application calls `check.Validate(user)`.
+[ValidatorFunc.Validate](../validator.go) invokes the function you wrote.
+It reads `user.Age` and calls `age.Validate` with the bounds you configured.
+The function can validate several fields together, return a domain error
+or stop early. There is no tag lookup or registry dispatch on this path.
+
+**Tag-based validation.** The application registers `rangeint` and calls
+`ValidateStruct(&user)`. The [registry](../tag.go) passes the struct and
+its `val` tag to Tagex. Tagex binds `min` and `max` and calls the directive's
+[Handle method](../validators/validators.go). For this rule, `Handle` calls
+`Validate` and returns the original integer and the result. A failure carries
+the field path and directive name.
+
+A custom `Validator[T]` needs only `Validate(T) error`. A custom tag
+directive implements the separate `tagex.Directive[T]` interface. The
+built-in directives support both interfaces. The generic
+[programmatic validators](programmatic.md#ready-made-validators) work directly.
+
+Tagex v0.5.0 is a [module dependency](../go.mod).
 Its [directive](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/directives.md)
 and [parameter](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/parameters.md)
 references define the shared behavior.
 
 ## Which rules run?
+
+The following sections describe the optional tag workflow.
 
 Each Valex registry owns a Tagex tag named `val`. The package functions
 use a default registry. A private registry lets two consumers use the same

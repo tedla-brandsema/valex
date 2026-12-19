@@ -1,6 +1,7 @@
 # Programmatic validation
 
-The engine's core is one interface — no tags, no reflection:
+`T` can be any Go type, including a struct with no tags. You decide
+which values to check. Valex calls one method without looking up directives.
 
 ```go
 type Validator[T any] interface {
@@ -27,6 +28,14 @@ nonEmpty := valex.ValidatorFunc[string](func(s string) error {
 err := nonEmpty.Validate("") // "must not be empty"
 ```
 
+## Validate a whole struct
+
+Use `ValidatorFunc[User]` to check an existing model without changing its
+definition. A single function can read more than one field. For example,
+a booking validator can compare the end time with the start time. The
+[untagged signup example](quick-start.md#programmatic-validation) shows how
+to reuse catalog rules and wrap their errors with field names.
+
 ## ValidatedValue
 
 `ValidatedValue[T]` wraps a value behind its validator: `Set` stores the value
@@ -51,9 +60,9 @@ stored value and `String` formats it with `%v`.
 
 `ValidatedValue` is an **in-memory guard**, not a serialization type. The stored
 value is unexported and a decoder has no way to supply the `Validator`, so it
-does not round-trip through `encoding/json`. For JSON, request, or other
-serialized input, unmarshal into plain fields and validate with
-[`ValidateStruct`](struct-tags.md) instead.
+does not round-trip through `encoding/json`. Decode JSON into plain fields first. Pass the decoded
+value to your validator, or use [ValidateStruct](struct-tags.md) if you
+chose to declare rules on the fields.
 
 ## MustValidate
 
@@ -62,13 +71,17 @@ for values you treat as invariants — config parsed at startup, test fixtures �
 where an invalid value is a programming error, not a runtime condition:
 
 ```go
+inRange := &validators.IntRangeValidator{Min: 1, Max: 65535}
 port := valex.MustValidate(8080, inRange) // returns 8080, or panics
 ```
 
 ## Ready-made validators
 
-The `valex/validators` package also exposes a few `Validator[T]` values you can
-use directly, without the `val` tag:
+You can call every built-in [catalog rule](struct-tags.md#the-catalog)
+directly. Set its fields in Go. Use a pointer when passing a rule as a
+`valex.Validator[T]` because its `Validate` method has a pointer receiver.
+
+`valex/validators` also provides three generic validators for direct use.
 
 - `CmpRangeValidator[T cmp.Ordered]` — inclusive `[Min, Max]` range for any ordered type.
 - `NonZeroValidator[T]` — the value is not its zero value.
@@ -79,6 +92,5 @@ ageOK := validators.CmpRangeValidator[int]{Min: 0, Max: 120}
 err := ageOK.Validate(200) // out of range
 ```
 
-These complement the tag directives: the package supplies both kinds.
-You [register tag directives](struct-tags.md#registering-directives) explicitly.
-Direct calls need no registry.
+For a working combination of generic and catalog rules, see the
+[composition recipe](cookbook.md#combine-checks-in-go).

@@ -9,6 +9,7 @@ go run ./examples/<name>
 | Example | What it shows |
 | --- | --- |
 | [programmatic](programmatic/) | Validate values in code with `ValidatorFunc` and `ValidatedValue` — no tags. |
+| [untagged](untagged/) | Validate a whole User in Go with the same checks as validate-struct. |
 | [validate-struct](validate-struct/) | Register catalog directives and validate a struct with the `val` tag. |
 | [custom-directive](custom-directive/) | Extend the `val` tag with your own directive via `RegisterDirective`. |
 | [chained](chained/) | Apply several directives to one field with `;` — `trim;lower;max`, run left to right. |
