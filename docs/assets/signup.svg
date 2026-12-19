@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 706" role="img" aria-labelledby="title description">
+  <title id="title">Why does Age appear only once?</title>
+  <desc id="description">Accumulated form validation sees name Al and age abc. Age cannot bind and its zero value fails the range check. The Age conversion error wins. Name also fails. The result is HTTP status 422.</desc>
+  <style>
+    text { font: 18px sans-serif; fill:#183044; text-anchor:middle }
+    .label { font:bold 15px sans-serif; letter-spacing:1.4px; fill:#426073 }
+    .title { font:bold 27px sans-serif }
+    .code { font:bold 19px monospace }
+    .small { font:17px sans-serif }
+    .arrow { fill:none; stroke:#526d85; stroke-width:2.4; marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5L0 7Z" fill="#526d85"/>
+    </marker>
+  </defs>
+  <rect width="640" height="706" rx="18" fill="#f3f6fa"/>
+  <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  FORM INPUT</text>
+  <text x="30" y="74" class="title" style="text-anchor:start">Why does Age appear only once?</text>
+  <rect x="28" y="101" width="584" height="68" rx="12" fill="#16344a" stroke="#16344a"/>
+  <text x="320" y="143" class="code" style="fill:#ffffff;">name=Al&amp;age=abc</text>
+  <path class="arrow" d="M168 169V206"/>
+  <rect x="28" y="210" width="280" height="103" rx="12" fill="#d6f3eb" stroke="#4a9e8a"/>
+  <text x="168" y="237" class="label">BIND  /  NAME</text>
+  <text x="168" y="269" class="code">Bind "Al"</text>
+  <text x="168" y="296">String accepted</text>
+  <path class="arrow" d="M168 313V353"/>
+  <rect x="28" y="357" width="280" height="100" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="168" y="385" class="label">VALIDATE</text>
+  <text x="168" y="416" class="code">min,size=3</text>
+  <text x="168" y="443">Too short</text>
+  <path class="arrow" d="M168 457V507"/>
+  <rect x="28" y="511" width="280" height="82" rx="12" fill="#dce8f9" stroke="#88a8da"/>
+  <text x="168" y="543" class="code">Name</text>
+  <text x="168" y="575">Length error</text>
+  <path class="arrow" d="M472 169V206"/>
+  <rect x="332" y="210" width="280" height="103" rx="12" fill="#ffe6d9" stroke="#c87952"/>
+  <text x="472" y="237" class="label">BIND  /  AGE</text>
+  <text x="472" y="269" class="code">Parse "abc"</text>
+  <text x="472" y="296">Error · int stays 0</text>
+  <path class="arrow" d="M472 313V353"/>
+  <rect x="332" y="357" width="280" height="100" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="472" y="385" class="label">VALIDATE</text>
+  <text x="472" y="416" class="code">rangeint</text>
+  <text x="472" y="443">0 falls outside 18–120</text>
+  <path class="arrow" d="M472 457V507"/>
+  <rect x="332" y="511" width="280" height="82" rx="12" fill="#dce8f9" stroke="#88a8da"/>
+  <text x="472" y="543" class="code">Age</text>
+  <text x="472" y="575">Conversion error</text>
+  <text x="320" y="344" class="small">ValidateAllWith</text>
+  <text x="320" y="490" class="small">FieldErrors</text>
+  <rect x="28" y="619" width="584" height="63" rx="12" fill="#16344a" stroke="#16344a"/>
+  <text x="320" y="658" class="code" style="fill:#ffffff;">422  ·  Binding wins for the Age field.</text>
+</svg>

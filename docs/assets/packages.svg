@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 656" role="img" aria-labelledby="title description">
+  <title id="title">Which packages do I need?</title>
+  <desc id="description">The application chooses optional form binding and ready-made validators. A registry exposes the val tag. Tagex walks fields and invokes the chosen directives. A plain value check skips tag dispatch.</desc>
+  <style>
+    text { font: 18px sans-serif; fill:#183044; text-anchor:middle }
+    .label { font:bold 15px sans-serif; letter-spacing:1.4px; fill:#426073 }
+    .title { font:bold 27px sans-serif }
+    .code { font:bold 19px monospace }
+    .small { font:17px sans-serif }
+    .arrow { fill:none; stroke:#526d85; stroke-width:2.4; marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5L0 7Z" fill="#526d85"/>
+    </marker>
+  </defs>
+  <rect width="640" height="656" rx="18" fill="#f3f6fa"/>
+  <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  PACKAGE RESPONSIBILITIES</text>
+  <text x="30" y="74" class="title" style="text-anchor:start">Which packages do I need?</text>
+  <rect x="28" y="101" width="584" height="76" rx="12" fill="#16344a" stroke="#16344a"/>
+  <text x="320" y="132" class="code" style="fill:#ffffff;">Application</text>
+  <text x="320" y="159" style="fill:#ffffff;">Choose the rules and when to save</text>
+  <path class="arrow" d="M168 177V214"/>
+  <path class="arrow" d="M472 177V214"/>
+  <rect x="28" y="218" width="280" height="124" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="168" y="246" class="label">OPTIONAL</text>
+  <text x="168" y="276" class="code">valex/forms</text>
+  <text x="168" y="305">Bind HTTP values</text>
+  <text x="168" y="328" class="small">Pass the struct to Valex</text>
+  <rect x="332" y="218" width="280" height="124" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="472" y="246" class="label">OPTIONAL</text>
+  <text x="472" y="276" class="code">valex/validators</text>
+  <text x="472" y="305">Supply checks</text>
+  <text x="472" y="328" class="small">App registers the rules</text>
+  <path class="arrow" d="M168 342V377"/>
+  <path class="arrow" d="M472 342V377"/>
+  <rect x="28" y="381" width="584" height="79" rx="12" fill="#dce8f9" stroke="#88a8da"/>
+  <text x="320" y="411" class="code">valex.Registry</text>
+  <text x="320" y="441">Own the val tag and select first or accumulated errors</text>
+  <path class="arrow" d="M320 460V495"/>
+  <rect x="28" y="499" width="584" height="78" rx="12" fill="#d6f3eb" stroke="#4a9e8a"/>
+  <text x="320" y="530" class="code">Tagex</text>
+  <text x="320" y="558">Walk fields, bind parameters and dispatch rules</text>
+  <text x="320" y="612" class="small">Direct value checks use a separate path.</text>
+  <text x="320" y="638" class="code">ValidatedValue.Set → Validator.Validate</text>
+</svg>

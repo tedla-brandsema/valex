@@ -1,65 +1,84 @@
-# Quick start
+# Learn · Validate three users
 
-This guide validates a struct with the `val` tag using directives from the
-`valex/validators` catalog.
+A signup requires a name of at least three bytes, an email address
+and an age between 0 and 120. Run `go run ./examples/validate-struct` from
+the repository root with Go 1.22 or later. To use the example in your own
+module, [install Valex](../README.md#installation) and save the program as
+`main.go`.
 
-## Before you begin
+## Register the rules
 
-- Go 1.22 or later.
+Read the `init` function first. It registers three directives. The struct
+fields then refer to those rules by name. Importing the catalog alone leaves
+the registry empty.
 
-```bash
-go get github.com/tedla-brandsema/valex@latest
-```
-
-## 1. Register the directives you use
-
-The engine ships **no** directives of its own — you register the ones you need,
-typically once at startup in an `init` function:
-
+<!-- valex:struct -->
 ```go
+// Validate-struct registers catalog directives and validates a struct with the
+// "val" tag.
+package main
+
 import (
+	"fmt"
+
 	"github.com/tedla-brandsema/valex"
 	"github.com/tedla-brandsema/valex/validators"
 )
 
+// Register the directives the struct uses. The engine ships none of its own.
 func init() {
 	valex.MustRegisterDirective(&validators.MinLengthValidator{})
 	valex.MustRegisterDirective(&validators.EmailValidator{})
 	valex.MustRegisterDirective(&validators.IntRangeValidator{})
 }
-```
 
-Each directive maps to a `val` tag name — `MinLengthValidator` is `min`,
-`EmailValidator` is `email`, `IntRangeValidator` is `rangeint`. The full catalog
-is in [struct-tags.md](struct-tags.md#catalog).
-
-## 2. Annotate a struct
-
-```go
 type User struct {
 	Name  string `val:"min,size=3"`
 	Email string `val:"email"`
 	Age   int    `val:"rangeint,min=0,max=120"`
 }
+
+func main() {
+	users := []User{
+		{Name: "Gopher", Email: "gopher@example.com", Age: 30},
+		{Name: "Al", Email: "gopher@example.com", Age: 30},
+		{Name: "Gopher", Email: "gopher@example.com", Age: 200},
+	}
+
+	for _, u := range users {
+		if err := valex.ValidateStruct(&u); err != nil {
+			fmt.Printf("%q invalid: %v\n", u.Name, err)
+			continue
+		}
+		fmt.Printf("%q valid\n", u.Name)
+	}
+}
 ```
+<!-- end -->
 
-The tag is `directive,arg=value,…`. `min,size=3` selects the `min` directive and
-passes it `size=3`.
+## Predict the result
 
-## 3. Validate
+The first user meets every rule. The next two change one input each.
+Which field will the error identify?
 
-```go
-err := valex.ValidateStruct(&User{Name: "Al", Email: "invalid", Age: 200})
-// err: tag "val" error: directive processing field "Name" directive "min": ...
+<!-- valex:struct-output -->
+```text
+"Gopher" valid
+"Al" invalid: tag "val" error: directive processing field "Name" directive "min": value Al is shorter than minimum length 3
+"Gopher" invalid: tag "val" error: directive processing field "Age" directive "rangeint": value 200 is out of range [0, 120]
 ```
+<!-- end -->
 
-`ValidateStruct` takes a pointer to a struct, walks its fields, and returns `nil`
-when every directive passes — or a typed [error](errors.md) describing the first
-failure.
+The `Name` field uses `min,size=3`. The tag selects the minimum length
+rule and supplies its bound. The rule uses Go’s `len` on a string.
+For example, UTF-8 `"Zoë"` occupies four bytes even though you see three letters. The `Age` field uses a different rule for
+an integer. Find the type and parameters for each in [the catalog](struct-tags.md#the-catalog).
 
-## Next steps
+## Try two failures
 
-- Validate values in code, without tags — [programmatic validation](programmatic.md).
-- Add your own rule — [custom directives](struct-tags.md#custom-directives).
-- Bind and validate HTTP requests — [forms](forms.md).
-- Inspect failures by type — [errors](errors.md).
+Give the second user an age of 200 as well. `ValidateStruct` still reports
+`Name` first. Use `ValidateStructAll` and inspect [field errors](errors.md#collecting-every-field-error)
+to get both paths. For a live comparison, [run the signup form](cookbook.md#report-form-errors).
+
+Next, [normalize before checking](cookbook.md#normalize-a-username) or
+[see how an isolated registry works](architecture.md#which-rules-run).

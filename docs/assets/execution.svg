@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 750" role="img" aria-labelledby="title description">
+  <title id="title">What stops after a failed check?</title>
+  <desc id="description">A name is trimmed to ab. The minimum length check fails. The first-error mode skips Email. Accumulated mode checks Email as well. A failure hook runs once for the validation pass.</desc>
+  <style>
+    text { font: 18px sans-serif; fill:#183044; text-anchor:middle }
+    .label { font:bold 15px sans-serif; letter-spacing:1.4px; fill:#426073 }
+    .title { font:bold 27px sans-serif }
+    .code { font:bold 19px monospace }
+    .small { font:17px sans-serif }
+    .arrow { fill:none; stroke:#526d85; stroke-width:2.4; marker-end:url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0L7 3.5L0 7Z" fill="#526d85"/>
+    </marker>
+  </defs>
+  <rect width="640" height="750" rx="18" fill="#f3f6fa"/>
+  <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  EXECUTION ORDER</text>
+  <text x="30" y="74" class="title" style="text-anchor:start">What stops after a failed check?</text>
+  <rect x="28" y="101" width="584" height="79" rx="12" fill="#16344a" stroke="#16344a"/>
+  <text x="320" y="132" class="code" style="fill:#ffffff;">Before()  ·  optional</text>
+  <text x="320" y="160" class="small" style="fill:#ffffff;">An error here skips the walk and both post-hooks.</text>
+  <path class="arrow" d="M320 180V214"/>
+  <rect x="28" y="218" width="584" height="117" rx="12" fill="#dce8f9" stroke="#88a8da"/>
+  <text x="320" y="248" class="label">NAME  /  FIRST FIELD</text>
+  <text x="320" y="282" class="code">trim  →  "ab"  →  min,size=3</text>
+  <text x="320" y="313">Two bytes remain. The minimum check fails.</text>
+  <path class="arrow" d="M320 335V371"/>
+  <rect x="28" y="375" width="584" height="52" rx="12" fill="#ffe6d9" stroke="#c87952"/>
+  <text x="320" y="407">Stop this chain. The trimmed value remains.</text>
+  <path class="arrow" d="M168 427V468"/>
+  <path class="arrow" d="M472 427V468"/>
+  <rect x="28" y="472" width="280" height="112" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="168" y="505" class="code">ValidateStruct</text>
+  <text x="168" y="538">Skip Email</text>
+  <text x="168" y="565" class="small">Keep the Name error</text>
+  <rect x="332" y="472" width="280" height="112" rx="12" fill="#ffffff" stroke="#94a9bb"/>
+  <text x="472" y="505" class="code">ValidateStructAll</text>
+  <text x="472" y="538">Check Email too</text>
+  <text x="472" y="565" class="small">Join field failures</text>
+  <path class="arrow" d="M168 584V620"/>
+  <path class="arrow" d="M472 584V620"/>
+  <rect x="28" y="624" width="584" height="75" rx="12" fill="#ffe6d9" stroke="#c87952"/>
+  <text x="320" y="654" class="code">Failure(cause)  ·  optional</text>
+  <text x="320" y="683">One call for the failed validation pass</text>
+  <text x="320" y="731" class="small">If all rules pass, the optional Success hook runs instead.</text>
+</svg>

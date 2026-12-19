@@ -61,8 +61,9 @@ Two things to know:
 - **Partial mutation under `ValidateStructAll`.** Because a chain stops mid-way on
   failure, a `MutMode` segment that already ran has still written to the field.
   `ValidateStructAll` records the error and continues to the other fields, leaving
-  that field partially transformed. If you need all-or-nothing field mutation,
-  validate before you mutate (`min,size=3;trim`, not `trim;min,size=3`).
+  that field partially transformed. For all-or-nothing updates, process an
+  independent copy and use it only after success. Moving the check ahead of the mutation changes which
+  value you validate.
 
 ## Quoting parameter values
 
@@ -110,6 +111,9 @@ to call from many goroutines (see [Concurrency](#concurrency)).
 
 ## The catalog
 
+The tables describe the current checkout. The absolute URL check for
+`url` was tightened after v0.3.0. See the [changelog](../CHANGELOG.md#unreleased).
+
 `valex/validators` provides ready-made directives, grouped by the field type they
 validate. The **Registers** column is the type you pass to
 `valex.RegisterDirective`.
@@ -140,6 +144,9 @@ validate. The **Registers** column is the type you pass to
 
 ### string
 
+The `min`, `max` and `len` rules use the byte length of a Go string.
+For a limit on Unicode code points, use a custom directive instead.
+
 | Tag | Registers | Params | Checks |
 | --- | --- | --- | --- |
 | `url` | `UrlValidator` | — | valid absolute URL |
@@ -163,7 +170,7 @@ validate. The **Registers** column is the type you pass to
 | `uuid` | `UUIDValidator` | `version` (`4`) | RFC 4122 UUID, optional version |
 | `base64` | `Base64Validator` | — | valid base64 (standard or raw) |
 | `hex` | `HexValidator` | — | valid hex (optional `0x`) |
-| `xml` | `XMLValidator` | — | well-formed XML |
+| `xml` | `XMLValidator` | — | well-formed XML with at least one element |
 | `json` | `JSONValidator` | — | valid JSON |
 | `time` | `TimeValidator` | `format` (`RFC3339`) | valid time for the layout |
 
@@ -210,14 +217,14 @@ valex.MustRegisterDirective(&EvenDirective{})
   args before `Handle` runs.
 
 For mutation, parameters, and conversion details, see the
-[tagex directive](https://github.com/tedla-brandsema/tagex/blob/main/docs/directives.md)
-and [parameter](https://github.com/tedla-brandsema/tagex/blob/main/docs/parameters.md)
+[tagex directive](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/directives.md)
+and [parameter](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/parameters.md)
 guides — valex registers and runs `tagex.Directive` values unchanged.
 
 ## Multiple tags in one pass
 
 `ValidateStruct` accepts extra `*tagex.Tag` values to process alongside `val` in
-a single walk:
+a single walk. On each field the supplied tags precede the registry’s `val` tag:
 
 ```go
 err := valex.ValidateStruct(&data, otherTag)

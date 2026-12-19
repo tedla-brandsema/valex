@@ -65,6 +65,27 @@ func TestChainedDirectives_OrderMatters(t *testing.T) {
 	}
 }
 
+// The execution diagram uses this exact input to contrast the two modes.
+func TestDocumentedChainModes(t *testing.T) {
+	type profile struct {
+		Name  string `val:"trim;min,size=3"`
+		Email string `val:"email"`
+	}
+	reg := chainRegistry(t)
+	valex.MustRegisterDirectiveTo(reg, &validators.EmailValidator{})
+	for _, all := range []bool{false, true} {
+		p := profile{Name: "  ab  ", Email: "invalid"}
+		validate := reg.ValidateStruct
+		if all {
+			validate = reg.ValidateStructAll
+		}
+		fields := valex.FieldErrors(validate(&p))
+		if p.Name != "ab" || fields["Name"] == nil || (fields["Email"] != nil) != all {
+			t.Fatalf("all=%t: name=%q fields=%v", all, p.Name, fields)
+		}
+	}
+}
+
 // A failed segment stops the chain: a later MutMode segment must not run.
 func TestChainedDirectives_StopsAtFirstFailure(t *testing.T) {
 	v := &minBigThenTrim{Name: "  ab  "} // len 6, below min=10

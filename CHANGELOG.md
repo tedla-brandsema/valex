@@ -20,6 +20,15 @@ a major bump.
 
 ## [Unreleased]
 
+### Added
+- Illustrated guides to package boundaries, directive chains and HTTP form errors.
+- An executable signup comparison, a hook-order regression test and checks for
+  example output, generated documentation, SVGs and links.
+
+### Changed
+- The README now draws its directive tables from the struct-tag reference.
+- Clarified when form binding failures coexist with successful validation hooks.
+
 ### Fixed
 - `forms` now honors the documented default request key for `field` tags: an
   empty positional key uses the Go struct field name. Both `field:""` and tags

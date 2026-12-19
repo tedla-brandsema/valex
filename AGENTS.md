@@ -49,3 +49,17 @@ adoption. Hold to these, and say when you're unsure rather than guessing.
 Start by reading the public API surface and the tests, running the suite with
 `-race` and `-cover`, then give an honest readiness assessment in the shape of
 #4 before proposing any changes.
+
+## Documentation checks
+
+Edit the example programs and their expected Output comments together.
+The catalog in docs/struct-tags.md owns the README directive tables. Run
+`go test ./docs -run TestPublishedBlocks -update` to refresh marked blocks,
+review the diff, then run `go test -race -count=1 ./...` without -update.
+Use Go 1.22-compatible APIs. Keep redirects and site layout outside this repo.
+
+The SVGs in docs/assets are editable sources. Review packages.svg against
+the package imports and Registry delegation, execution.svg against the
+chain tests, and signup.svg against the signup example and the binding
+precedence tests. Check narrow and wide layouts. XML validity does not
+establish the meaning of an arrow.

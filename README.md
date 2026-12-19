@@ -9,292 +9,112 @@
 validation **engine** with opt-in packages for a ready-made directive catalog and HTTP
 form binding, so you depend only on what you use.
 
-## Packages
-
-| Import | Responsibility |
-| --- | --- |
-| `github.com/tedla-brandsema/valex` | The engine: programmatic validators, the `val` struct tag, isolated `Registry` values, first-error and accumulated validation (`ValidateStruct` / `ValidateStructAll`), field-keyed errors, directive registration, and re-exported error types. |
-| `github.com/tedla-brandsema/valex/validators` | A catalog of ready-made `val` directives (ranges, lengths, URLs, emails, IPs, time, JSON/XML, regex, …). Directives are **opt-in** — you register the ones you want. |
-| `github.com/tedla-brandsema/valex/forms` | Bind `net/http` request values into structs and validate them. Kept separate so the core engine never imports `net/http`. |
-
-## Features
-
-* **Generic validators** — define type-safe validators via the `Validator[T]` interface or the `ValidatorFunc[T]` adapter.
-* **Validated value wrapper** — `ValidatedValue[T]` only stores values that pass validation.
-* **Tag-based validation** — validate struct fields with the `val` tag and `ValidateStruct`.
-* **Isolated registries** — use `NewRegistry` when a library, test, or process needs its own directive set.
-* **Accumulated field errors** — use `ValidateStructAll` and `FieldErrors` to report every invalid field at once.
-* **Opt-in directive catalog** — register only the directives you need from `valex/validators`.
-* **Custom directives** — extend the `val` tag with `RegisterDirective` (or `MustRegisterDirective` to fail fast at startup).
-* **HTTP form binding** — parse and validate requests with `valex/forms`.
-* **Inspectable errors** — error types are re-exported from the engine, so you handle them without importing `tagex`.
+[Overview](docs/index.md) · [Learn](docs/quick-start.md) · [Reference](docs/index.md#reference) · [Cookbook](docs/cookbook.md) · [Architecture](docs/architecture.md)
 
 ## Installation
 
-Requires **Go 1.22** or later.
+Use Go 1.22 or later. To install the latest tagged release in your module,
+run `go get github.com/tedla-brandsema/valex@v0.3.0`. The current checkout
+includes [unreleased fixes](CHANGELOG.md#unreleased) for HTTP binding,
+configuration errors and URL validation.
 
-```bash
-go get -u github.com/tedla-brandsema/valex@latest
-```
+## Try it
 
-## Programmatic validation
+Run `go run ./examples/validate-struct` from the repository root. The first
+user passes. The second fails a minimum length check. The third fails an age
+range check. [Follow the example](docs/quick-start.md) to see how to
+register exactly those rules.
 
-Implement the `Validator[T]` interface for your type, or adapt a function with
-`ValidatorFunc[T]`, and use `ValidatedValue[T]` for guarded assignment:
-
-```go
-package main
-
-import (
-	"fmt"
-
-	"github.com/tedla-brandsema/valex"
-)
-
-func main() {
-	// A quick validator from a function.
-	nonEmpty := valex.ValidatorFunc[string](func(val string) error {
-		if val == "" {
-			return fmt.Errorf("string cannot be empty")
-		}
-		return nil
-	})
-
-	vv := valex.ValidatedValue[string]{Validator: nonEmpty}
-	if err := vv.Set("hello world"); err != nil {
-		fmt.Println("error:", err)
-		return
-	}
-	fmt.Println("validated value:", vv.Get())
-}
-```
-
-## Tag-based validation
-
-The engine ships **no** directives of its own. Register the ones you need from
-`valex/validators` (typically in `init`), then call `ValidateStruct`:
-
-```go
-package main
-
-import (
-	"fmt"
-
-	"github.com/tedla-brandsema/valex"
-	"github.com/tedla-brandsema/valex/validators"
-)
-
-func init() {
-	valex.MustRegisterDirective(&validators.MinLengthValidator{})
-	valex.MustRegisterDirective(&validators.EmailValidator{})
-	valex.MustRegisterDirective(&validators.IntRangeValidator{})
-}
-
-type User struct {
-	Name  string `val:"min,size=3"`
-	Email string `val:"email"`
-	Age   int    `val:"rangeint,min=0,max=120"`
-}
-
-func main() {
-	if err := valex.ValidateStruct(&User{Name: "Al", Email: "invalid", Age: 200}); err != nil {
-		fmt.Println(err)
-	}
-}
-```
-
-See the [`validators`](https://pkg.go.dev/github.com/tedla-brandsema/valex/validators)
-package for the full catalog, or the [table below](#built-in-directives).
-
-The package-level functions share a process-wide default registry. Libraries and
-tests that need isolation can create a `Registry` with `NewRegistry`, register
-directives with `RegisterDirectiveTo` / `MustRegisterDirectiveTo`, and call the
-registry's `ValidateStruct` or `ValidateStructAll` method. Use `FieldErrors` to
-flatten an accumulated error by struct field path.
-
-## Custom directives
-
-A directive is any `tagex.Directive[T]` — implement `Name`, `Mode`, and `Handle`,
-then register it:
-
-```go
-package main
-
-import (
-	"fmt"
-
-	"github.com/tedla-brandsema/tagex"
-	"github.com/tedla-brandsema/valex"
-)
-
-type EvenDirective struct{}
-
-func (d *EvenDirective) Name() string              { return "even" }
-func (d *EvenDirective) Mode() tagex.DirectiveMode { return tagex.EvalMode }
-func (d *EvenDirective) Handle(val int) (int, error) {
-	if val%2 != 0 {
-		return val, fmt.Errorf("value %d is not even", val)
-	}
-	return val, nil
-}
-
-func main() {
-	valex.MustRegisterDirective(&EvenDirective{})
-
-	type Item struct {
-		Count int `val:"even"`
-	}
-	if err := valex.ValidateStruct(&Item{Count: 3}); err != nil {
-		fmt.Println(err)
-	}
-}
-```
-
-## HTTP form validation
-
-`valex/forms` binds request values into a struct using `field` tags, then validates
-the `val` tags. `forms.New` calls `request.ParseForm`, which reads both POST bodies
-and URL query parameters (so GET requests work too). `forms.Validate` is the
-first-error convenience wrapper; `forms.ValidateAll` accumulates binding and
-validation failures for `forms.FieldErrors`. `forms.NewWith`,
-`forms.ValidateWith`, and `forms.ValidateAllWith` accept an isolated
-`*valex.Registry`. `forms.Bind` binds without validating when you are outside an
-HTTP handler.
-
-Leave the positional request key empty to use the Go field name (`field:""` or
-`field:",max=2"`). Field-level input and validation failures return HTTP 422;
-request parsing and invalid trusted `field` tag configuration return HTTP 400.
-
-```go
-type Signup struct {
-	Name  string `field:"name" val:"min,size=3"`
-	Email string `field:"email" val:"email"`
-}
-
-func handler(w http.ResponseWriter, r *http.Request) {
-	var in Signup
-	if err := forms.Validate(r, &in); err != nil {
-		var ferr *forms.Error
-		errors.As(err, &ferr)
-		http.Error(w, err.Error(), ferr.StatusCode())
-		return
-	}
-	// ... use in
-}
-```
-
-For every invalid field at once, call `ValidateStructAll` (or
-`forms.ValidateAll`) and pass its error to the corresponding `FieldErrors`
-function. Map keys are Go struct field paths, not form request keys.
-
-## Error handling
-
-`ValidateStruct` and the `forms` helpers return errors you can inspect with
-`errors.As` / `errors.Is`. The engine re-exports the underlying error types, so you
-do **not** need to import `tagex`:
-
-```go
-err := valex.ValidateStruct(&User{ /* ... */ })
-if err != nil {
-	var conv *valex.ConversionError
-	switch {
-	case errors.As(err, &conv):
-		// a parameter value could not be converted
-	case errors.Is(err, valex.ErrNoValidator):
-		// ...
-	}
-}
-```
+| When you need to… | Use |
+| --- | --- |
+| Guard a value or check struct tags | [valex](docs/programmatic.md) |
+| Register ready-made validation rules | [valex/validators](docs/struct-tags.md#the-catalog) |
+| Bind and validate an HTTP request | [valex/forms](docs/forms.md) |
 
 ## Examples
 
-Runnable programs in [examples/](examples/) — run one with `go run ./examples/<name>`:
-
-- [programmatic](examples/programmatic/) — validate values in code with `ValidatorFunc` and `ValidatedValue`, no tags.
-- [validate-struct](examples/validate-struct/) — register catalog directives and validate a struct with the `val` tag.
-- [custom-directive](examples/custom-directive/) — extend the `val` tag with your own directive.
-- [chained](examples/chained/) — normalize and validate one field with a left-to-right directive chain.
-- [forms](examples/forms/) — bind and validate an `net/http` request with `valex/forms`.
-
-## Documentation
-
-Full documentation is in [docs/](docs/index.md):
-
-- [Quick start](docs/quick-start.md) — install, register a directive, validate a struct.
-- [Programmatic validation](docs/programmatic.md) — `Validator[T]`, `ValidatorFunc[T]`, `ValidatedValue[T]`, `MustValidate`.
-- [Struct-tag validation](docs/struct-tags.md) — the `val` tag, registries, accumulated validation, the catalog, and custom directives.
-- [HTTP forms](docs/forms.md) — bind and validate requests with isolated registries or accumulated errors.
-- [Errors](docs/errors.md) — inspect typed failures and flatten accumulated errors by field path.
-
-Package reference and Go testable examples render on
-[pkg.go.dev](https://pkg.go.dev/github.com/tedla-brandsema/valex). Working notes
-and deferred decisions live in [TODO.md](TODO.md).
+The [six runnable examples](examples/README.md) include a [signup comparison](examples/signup/)
+that submits the same form in first-error and accumulated modes.
+See [pkg.go.dev](https://pkg.go.dev/github.com/tedla-brandsema/valex)
+for signatures and testable Go examples.
 
 ## Built-in directives
 
-From `github.com/tedla-brandsema/valex/validators`. Register each with
-`valex.RegisterDirective(&XxxValidator{})` before validating.
+The built-in rules are opt-in. Register each once on the registry that will
+validate your data. See [registration](docs/struct-tags.md#registering-directives)
+and [generic validators](docs/programmatic.md#ready-made-validators).
 
-| Validator | Type | Tag | Params (defaults) | Description |
-| --- | --- | --- | --- | --- |
-| **Generic (programmatic, no tag)** |  |  |  |  |
-| `CmpRangeValidator[T]` | `cmp.Ordered` | - | `Min`, `Max` | Inclusive range for ordered types. |
-| `NonZeroValidator[T]` | `any` | - | - | Value is not the zero value. |
-| `CompositeValidator[T]` | `cmp.Ordered` | - | `Validators` | Runs several validators in order. |
-| **Ints** |  |  |  |  |
-| `IntRangeValidator` | `int` | `rangeint` | `min`, `max` | Inclusive int range. |
-| `MinIntValidator` | `int` | `minint` | `min` | Int `>= min`. |
-| `MaxIntValidator` | `int` | `maxint` | `max` | Int `<= max`. |
-| `NonNegativeIntValidator` | `int` | `posint` | - | Int is non-negative. |
-| `NonPositiveIntValidator` | `int` | `negint` | - | Int is non-positive. |
-| `NonZeroIntValidator` | `int` | `!zeroint` | - | Int is not zero. |
-| `OneOfIntValidator` | `int` | `oneofint` | `values` | Int is in `values` (pipe-separated). |
-| **Float64** |  |  |  |  |
-| `Float64RangeValidator` | `float64` | `rangefloat` | `min`, `max` | Inclusive float64 range. |
-| `MinFloat64Validator` | `float64` | `minfloat` | `min` | Float64 `>= min`. |
-| `MaxFloat64Validator` | `float64` | `maxfloat` | `max` | Float64 `<= max`. |
-| `NonNegativeFloat64Validator` | `float64` | `posfloat` | - | Float64 is non-negative. |
-| `NonPositiveFloat64Validator` | `float64` | `negfloat` | - | Float64 is non-positive. |
-| `NonZeroFloat64Validator` | `float64` | `!zerofloat` | - | Float64 is not zero. |
-| `OneOfFloat64Validator` | `float64` | `oneoffloat` | `values` | Float64 is in `values` (pipe-separated). |
-| **Strings** |  |  |  |  |
-| `UrlValidator` | `string` | `url` | - | Valid absolute URL. |
-| `EmailValidator` | `string` | `email` | - | Valid email address. |
-| `NonEmptyStringValidator` | `string` | `!empty` | - | String is not empty. |
-| `MinLengthValidator` | `string` | `min` | `size` | String length `>= size`. |
-| `MaxLengthValidator` | `string` | `max` | `size` | String length `<= size`. |
-| `LengthRangeValidator` | `string` | `len` | `min`, `max` | String length in inclusive range. |
-| `RegexValidator` | `string` | `regex` | `pattern` | String matches regex. |
-| `PrefixValidator` | `string` | `prefix` | `value` | String has prefix. |
-| `SuffixValidator` | `string` | `suffix` | `value` | String has suffix. |
-| `ContainsValidator` | `string` | `contains` | `value` | String contains substring. |
-| `OneOfStringValidator` | `string` | `oneof` | `values` | String is in `values` (pipe-separated). |
-| `AlphaNumericValidator` | `string` | `alphanum` | - | String is alphanumeric. |
-| `MACAddressValidator` | `string` | `mac` | - | Valid MAC address. |
-| `IpValidator` | `string` | `ip` | - | Valid IP address. |
-| `IPv4Validator` | `string` | `ipv4` | - | Valid IPv4 address. |
-| `IPv6Validator` | `string` | `ipv6` | - | Valid IPv6 address. |
-| `HostnameValidator` | `string` | `hostname` | - | Valid hostname. |
-| `IPCIDRValidator` | `string` | `cidr` | - | Valid CIDR notation. |
-| `UUIDValidator` | `string` | `uuid` | `version` (`4`) | RFC 4122 UUID with optional version. |
-| `Base64Validator` | `string` | `base64` | - | Valid base64 (standard or raw). |
-| `HexValidator` | `string` | `hex` | - | Valid hex string (optional `0x`). |
-| `XMLValidator` | `string` | `xml` | - | Well-formed XML with at least one element. |
-| `JSONValidator` | `string` | `json` | - | Valid JSON. |
-| `TimeValidator` | `string` | `time` | `format` (`RFC3339`) | Valid time for layout (built-in name or raw layout). |
-| **Time** |  |  |  |  |
-| `NonZeroTimeValidator` | `time.Time` | `!zerotime` | - | Time is not zero. |
-| `TimeBeforeValidator` | `time.Time` | `beforetime` | `before` | Time is before the configured time (RFC3339). |
-| `TimeAfterValidator` | `time.Time` | `aftertime` | `after` | Time is after the configured time (RFC3339). |
-| `TimeBetweenValidator` | `time.Time` | `betweentime` | `start`, `end` | Time is within the inclusive range (RFC3339). |
-| **Duration** |  |  |  |  |
-| `PositiveDurationValidator` | `time.Duration` | `posduration` | - | Duration is positive. |
-| `NonZeroDurationValidator` | `time.Duration` | `!zeroduration` | - | Duration is not zero. |
-| **IP** |  |  |  |  |
-| `NonZeroIPValidator` | `net.IP` | `!zeroip` | - | IP is not zero or unspecified. |
-| `IPRangeValidator` | `net.IP` | `iprange` | `start`, `end` | IP is within the inclusive range. |
-| **URL** |  |  |  |  |
-| `NonZeroURLValidator` | `url.URL` | `!zerourl` | - | URL is not the zero value. |
+<!-- valex:catalog -->
+### int
+
+| Tag | Registers | Params | Checks |
+| --- | --- | --- | --- |
+| `rangeint` | `IntRangeValidator` | `min`, `max` | inclusive range |
+| `minint` | `MinIntValidator` | `min` | `value >= min` |
+| `maxint` | `MaxIntValidator` | `max` | `value <= max` |
+| `posint` | `NonNegativeIntValidator` | — | non-negative |
+| `negint` | `NonPositiveIntValidator` | — | non-positive |
+| `!zeroint` | `NonZeroIntValidator` | — | not zero |
+| `oneofint` | `OneOfIntValidator` | `values` | one of a pipe-separated list |
+
+### float64
+
+| Tag | Registers | Params | Checks |
+| --- | --- | --- | --- |
+| `rangefloat` | `Float64RangeValidator` | `min`, `max` | inclusive range |
+| `minfloat` | `MinFloat64Validator` | `min` | `value >= min` |
+| `maxfloat` | `MaxFloat64Validator` | `max` | `value <= max` |
+| `posfloat` | `NonNegativeFloat64Validator` | — | non-negative |
+| `negfloat` | `NonPositiveFloat64Validator` | — | non-positive |
+| `!zerofloat` | `NonZeroFloat64Validator` | — | not zero |
+| `oneoffloat` | `OneOfFloat64Validator` | `values` | one of a pipe-separated list |
+
+### string
+
+The `min`, `max` and `len` rules use the byte length of a Go string.
+For a limit on Unicode code points, use a custom directive instead.
+
+| Tag | Registers | Params | Checks |
+| --- | --- | --- | --- |
+| `url` | `UrlValidator` | — | valid absolute URL |
+| `email` | `EmailValidator` | — | valid email address |
+| `!empty` | `NonEmptyStringValidator` | — | non-empty |
+| `min` | `MinLengthValidator` | `size` | `length >= size` |
+| `max` | `MaxLengthValidator` | `size` | `length <= size` |
+| `len` | `LengthRangeValidator` | `min`, `max` | length within `[min, max]` |
+| `regex` | `RegexValidator` | `pattern` | matches regular expression |
+| `prefix` | `PrefixValidator` | `value` | has prefix |
+| `suffix` | `SuffixValidator` | `value` | has suffix |
+| `contains` | `ContainsValidator` | `value` | contains substring |
+| `oneof` | `OneOfStringValidator` | `values` | one of a pipe-separated list |
+| `alphanum` | `AlphaNumericValidator` | — | alphanumeric |
+| `mac` | `MACAddressValidator` | — | valid MAC address |
+| `ip` | `IpValidator` | — | valid IP address |
+| `ipv4` | `IPv4Validator` | — | valid IPv4 address |
+| `ipv6` | `IPv6Validator` | — | valid IPv6 address |
+| `hostname` | `HostnameValidator` | — | valid hostname |
+| `cidr` | `IPCIDRValidator` | — | valid CIDR notation |
+| `uuid` | `UUIDValidator` | `version` (`4`) | RFC 4122 UUID, optional version |
+| `base64` | `Base64Validator` | — | valid base64 (standard or raw) |
+| `hex` | `HexValidator` | — | valid hex (optional `0x`) |
+| `xml` | `XMLValidator` | — | well-formed XML with at least one element |
+| `json` | `JSONValidator` | — | valid JSON |
+| `time` | `TimeValidator` | `format` (`RFC3339`) | valid time for the layout |
+
+### time.Time, time.Duration, net.IP, url.URL
+
+| Tag | Registers | Params | Checks |
+| --- | --- | --- | --- |
+| `!zerotime` | `NonZeroTimeValidator` | — | time is not zero |
+| `beforetime` | `TimeBeforeValidator` | `before` | before the given RFC3339 time |
+| `aftertime` | `TimeAfterValidator` | `after` | after the given RFC3339 time |
+| `betweentime` | `TimeBetweenValidator` | `start`, `end` | within `[start, end]` (RFC3339) |
+| `posduration` | `PositiveDurationValidator` | — | duration is positive |
+| `!zeroduration` | `NonZeroDurationValidator` | — | duration is not zero |
+| `!zeroip` | `NonZeroIPValidator` | — | IP is not zero/unspecified |
+| `iprange` | `IPRangeValidator` | `start`, `end` | IP within `[start, end]` |
+| `!zerourl` | `NonZeroURLValidator` | — | URL is not the zero value |
+<!-- end -->
 
 ## Status
 

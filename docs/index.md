@@ -1,28 +1,45 @@
-# Valex documentation
+# Valex overview
 
-Valex is a validation library for Go. It pairs a small, dependency-light
-validation *engine* with opt-in packages for a ready-made directive catalog and
-HTTP form binding, so you depend only on what you use.
+Valex checks individual Go values, tagged structs and HTTP submissions.
+Start with the type of input you already have.
 
-The library is split into three packages:
+| Input | First choice | When to use it |
+| --- | --- | --- |
+| A value | `ValidatorFunc[T]` | Apply an ordinary Go function to one value. |
+| A value that must stay valid | `ValidatedValue[T].Set` | Keep the previous value if an update fails. |
+| A struct pointer | `ValidateStruct` | Stop at the first processing error. |
+| A struct with several editable fields | `ValidateStructAll` | Gather field failures in one pass. |
+| An HTTP request | `forms.Validate` or `forms.ValidateAll` | Bind request keys and check the resulting struct. |
 
-| Package | What it gives you |
-| --- | --- |
-| `valex` | the engine: programmatic validators, the `val` struct tag, isolated registries, first-error and accumulated validation, field-keyed errors, directive registration, and re-exported error types. |
-| `valex/validators` | a catalog of ready-made `val` directives (ranges, lengths, URLs, emails, IPs, time, JSON/XML, regex, …), registered opt-in. |
-| `valex/forms` | binds `net/http` request values into structs and validates them, kept separate so the core never imports `net/http`. |
+## Learn
 
-- [Quick start](quick-start.md) — install, register a directive, validate a struct.
-- [Programmatic validation](programmatic.md) — `Validator[T]`, `ValidatorFunc[T]`, `ValidatedValue[T]`, and `MustValidate`.
-- [Struct-tag validation](struct-tags.md) — the `val` tag, registries, accumulated validation, the validators catalog, and custom directives.
-- [HTTP forms](forms.md) — bind and validate `net/http` requests, including isolated registries and accumulated form errors.
-- [Errors](errors.md) — inspect typed failures and flatten accumulated errors by field path.
+[Validate three users](quick-start.md), then [compare form validation modes](cookbook.md#report-form-errors).
+The examples use the same minimum length rule. The form adds a step that
+can fail before a field ever reaches that rule.
 
-Runnable programs live in [examples/](../examples/). Go testable examples that
-render on [pkg.go.dev](https://pkg.go.dev/github.com/tedla-brandsema/valex) live
-in `example_test.go`.
+## Reference
 
-Valex builds on [tagex](https://github.com/tedla-brandsema/tagex), the struct-tag
-processor that does the reflection and directive dispatch underneath. You rarely
-need to touch it directly — valex re-exports the error types — but the lifecycle
-hooks ([Before/Success/Failure](forms.md#lifecycle-hooks)) are tagex's.
+- [Programmatic validation](programmatic.md) covers guarded assignment and generic validators.
+- [Struct tags](struct-tags.md) covers registration, isolated registries, chaining and the [directive catalog](struct-tags.md#the-catalog).
+- [Forms](forms.md) defines binding, status mapping and field precedence.
+- [Errors](errors.md) explains how to inspect a cause and locate its field.
+- [Go API](https://pkg.go.dev/github.com/tedla-brandsema/valex) lists exported signatures.
+
+Reference fragments focus on a single operation. See the [complete programs](../examples/README.md)
+for imports and setup.
+
+## Cookbook
+
+[Choose a task](cookbook.md) to isolate rules, normalize input, protect a
+stored value, write a custom directive or return form feedback.
+
+## Architecture
+
+[Follow a call across package boundaries](architecture.md) to see how
+Valex combines its own registry and form binding with Tagex execution.
+
+## Versions
+
+The [installation command](../README.md#installation) pins v0.3.0. This
+checkout includes [additional fixes](../CHANGELOG.md#unreleased). The guides
+call out behavior that differs. Tagex v0.5.0 is the dependency in [go.mod](../go.mod).

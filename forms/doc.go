@@ -24,9 +24,7 @@
 //	func handler(w http.ResponseWriter, r *http.Request) {
 //		var in Signup
 //		if err := forms.Validate(r, &in); err != nil {
-//			var ferr *forms.Error
-//			errors.As(err, &ferr)
-//			http.Error(w, err.Error(), ferr.StatusCode())
+//			http.Error(w, "Invalid form", forms.Status(err))
 //			return
 //		}
 //		// ... use in
@@ -40,7 +38,7 @@
 //	Option    Default  Description
 //	--------- -------- ---------------------------------------------------------
 //	(key)     field    request key to read; defaults to the struct field name
-//	max       1        maximum number of values accepted (for slice fields)
+//	max       1        maximum number of submitted values for this key
 //	required  false    report ErrFieldRequired when the value is missing or empty
 //	default   -        value to bind when the field is missing or empty
 //

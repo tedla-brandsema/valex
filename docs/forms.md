@@ -19,15 +19,13 @@ type Signup struct {
 ## Validate
 
 `forms.Validate` parses the request, binds it, validates it, and returns `nil` or
-an `*Error` carrying an HTTP status code:
+a `*forms.Error` carrying an HTTP status code:
 
 ```go
 func handler(w http.ResponseWriter, r *http.Request) {
 	var in Signup
 	if err := forms.Validate(r, &in); err != nil {
-		var ferr *forms.Error
-		errors.As(err, &ferr)
-		http.Error(w, err.Error(), ferr.StatusCode())
+		http.Error(w, "Invalid form", forms.Status(err))
 		return
 	}
 	// ... use in
@@ -55,9 +53,13 @@ The first token is the request key; the rest are `key=value` options:
 | Option | Default | Description |
 | --- | --- | --- |
 | *(key)* | field name | request key to read |
-| `max` | `1` | maximum number of values accepted (for slice fields) |
+| `max` | `1` | maximum number of submitted values for this key |
 | `required` | `false` | report `ErrFieldRequired` when the value is missing or empty |
 | `default` | — | value to bind when the field is missing or empty |
+
+The examples below describe the current checkout. Empty positional keys
+and status handling for invalid configuration were corrected after v0.3.0.
+See [Unreleased](../CHANGELOG.md#unreleased).
 
 Leave the positional key empty to use the Go field name: `field:""` binds from
 that field's name, while `field:",max=2"` uses the field name and applies the
@@ -125,18 +127,16 @@ authoritative and render the map on top.
 
 ## Lifecycle hooks
 
-Because validation runs through tagex, a form can opt into the processing
-lifecycle by implementing tagex's hook interfaces — useful for normalizing input
-before validation and acting on the result:
+The [Tagex hooks](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/hooks.md)
+surround the validation pass. Request parsing and binding happen earlier.
+A failed `Before` returns immediately. Field processing errors reach
+`Failure`. A successful pass can invoke `Success`.
 
-```go
-func (r *Registration) Before() error          { /* normalize before validation */ return nil }
-func (r *Registration) Success() error          { /* persist on success */ return nil }
-func (r *Registration) Failure(cause error) error { /* handle rejection */ return nil }
-```
+**Only save a submission after the form call returns nil.** `Validate`
+stops at a binding failure. `ValidateAll` can still validate a partially
+bound struct and call `Success` while a binding error remains. The form
+then returns an error. The same distinction applies to the registry variants.
 
-`Before` runs after binding but before the `val` directives; `Success` runs only
-when every directive passes; `Failure` runs on the first failure with the
-validation error as `cause`. See the runnable
-[forms example](../examples/forms/) and the `Example_lifecycleHooks` testable
-example in `forms/example_hooks_test.go`.
+See [the two phases](architecture.md#two-phases-of-a-form) and the
+[executable lifecycle example](../forms/example_hooks_test.go). That example
+uses the first-error path. Its persistence hook assumes binding succeeded.

@@ -79,6 +79,6 @@ ageOK := validators.CmpRangeValidator[int]{Min: 0, Max: 120}
 err := ageOK.Validate(200) // out of range
 ```
 
-These complement the tag directives: the same `validators` package registers
-directives for the `val` tag ([struct-tags.md](struct-tags.md)) and offers these
-for direct use.
+These complement the tag directives: the package supplies both kinds.
+You [register tag directives](struct-tags.md#registering-directives) explicitly.
+Direct calls need no registry.

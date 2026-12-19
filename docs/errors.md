@@ -14,11 +14,8 @@ so you inspect failures without importing `tagex`:
 err := valex.ValidateStruct(&User{ /* ... */ })
 
 var conv *valex.ConversionError
-switch {
-case errors.As(err, &conv):
-	// a parameter value could not be converted to the field type
-case errors.Is(err, valex.ErrNoValidator):
-	// a ValidatedValue had no Validator set
+if errors.As(err, &conv) {
+	// A directive parameter could not be converted.
 }
 ```
 
@@ -64,7 +61,7 @@ if errors.As(err, &pe) {
 ```
 
 `Stage` reports which phase failed. valex re-exports the stage constants
-`StagePre`, `StageDirective`, `StageParam`, and `StagePost`.
+`StageInput`, `StagePre`, `StageDirective`, `StageParam`, `StagePost` and `StageStruct`.
 
 ## Distinguishing a rejected value from a wiring bug
 
