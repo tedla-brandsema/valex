@@ -12,15 +12,21 @@ breaking change bumps the **minor** version (`0.x.0`) and is called out below
 under *Changed* or *Removed* with a migration note; patch releases (`0.x.y`) are
 additive or fixes only. Pin a version.
 
-`1.0` will mean the public surface — programmatic validators, registries,
+`1.0` will freeze the public API. This includes programmatic validators, registries,
 first-error and accumulated struct validation, directive registration,
 field-keyed and re-exported errors, the `valex/validators` catalog tag names,
-and the `valex/forms` API — is frozen, and breaking changes thereafter require
-a major bump.
+and the `valex/forms` API. Breaking changes will then require a major bump.
 
 ## [Unreleased]
 
 ### Added
+
+- The Quickstart uses only the core programmatic API. A booking example
+  shows how the same API protects a whole record. The guides explain
+  when to opt into catalog validators, struct tags and HTTP forms.
+- The cookbook now includes runnable examples of composing seat checks and
+  isolating registries. Documentation tests check recipe numbering, links
+  to sample programs and expected output.
 - Side-by-side examples of checking the same users in Go and with optional
   `val` tags, with expected output for both approaches.
 - Illustrated guides to package boundaries, directive chains and HTTP form errors.
@@ -64,7 +70,7 @@ a major bump.
 ### Changed
 - Requires tagex **v0.5.0** (was v0.4.1), which adds the chaining and quoting
   above. **Breaking (inherited from tagex):** surrounding single quotes in a
-  parameter value are now syntax, not data — a value previously read with its
+  parameter value now delimit the value. A value previously read with its
   quotes (`pattern='hi'` → `'hi'`) is now unquoted (`→ hi`). Drop quotes you meant
   literally, or double them (`''`) to keep one. Values with no single quotes are
   unaffected, and no `valex/validators` catalog directive used quoting, so the
@@ -79,16 +85,16 @@ a major bump.
   `ValidateStruct` now wrap a shared default registry. Use a `Registry` for test
   isolation or to run two differently-configured validators in one process.
 - `forms.NewWith` and `forms.ValidateWith`, which validate against a given
-  `*valex.Registry` instead of the default — so isolated form validation stays a
-  single call and keeps the `*forms.Error` status wrapping. `forms.New` /
+  `*valex.Registry`. The combined validation call retains `*forms.Error` status
+  wrapping. `forms.New` /
   `forms.Validate` are unchanged and use the default registry.
 - Fuzz coverage for the `forms` binding path (`FuzzBind`), the only place
   untrusted input enters the library.
 - `ValidateStructAll` (package function and `Registry` method) and
-  `FieldErrors(err) map[string]error` — collect *every* field failure instead of
-  stopping at the first, keyed by struct field path. Built on tagex v0.4.1's
+  `FieldErrors(err) map[string]error` collect failures across fields and
+  index them by struct field path. Built on tagex v0.4.1's
   `ProcessStructAll`.
-- `forms.ValidateAll` / `forms.ValidateAllWith` and `forms.FieldErrors` —
+- `forms.ValidateAll` / `forms.ValidateAllWith` and `forms.FieldErrors`
   accumulate binding *and* validation failures across all fields and merge them
   into one field-keyed map. When a field fails both (e.g. a non-numeric value for
   an int with a range rule), the binding error wins.
@@ -111,7 +117,7 @@ Initial release.
 - Struct-tag validation via the `val` tag: `ValidateStruct`, `RegisterDirective`
   (returns `*EmptyDirectiveNameError` for a blank name or `*DuplicateDirectiveError`
   for a name already registered), and `MustRegisterDirective`, which panics on
-  those — the convenient choice for registering once at startup.
+  those errors during startup registration.
 - `valex/validators`: an opt-in catalog of ready-made directives for `int`,
   `float64`, `string`, `time.Time`, `time.Duration`, `net.IP`, and `url.URL`,
   plus the generic `CmpRangeValidator`, `NonZeroValidator`, and

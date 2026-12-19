@@ -15,10 +15,10 @@
     </marker>
   </defs>
   <rect width="640" height="612" rx="18" fill="#f3f6fa"/>
-  <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  ARCHITECTURE</text>
+  <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  OPTIONAL VALIDATOR CATALOG</text>
   <text x="30" y="74" class="title" style="text-anchor:start">One age check, two ways to call it</text>
   <rect x="24" y="104" width="290" height="130" rx="12" fill="#ffffff" stroke="#94a9bb"/>
-  <text x="169" y="132" class="label">PROGRAMMATIC</text>
+  <text x="169" y="132" class="label">DIRECT CALL</text>
   <text x="169" y="163" class="code">User.Age</text>
   <text x="169" y="194" class="small">Set Min and Max in Go</text>
   <text x="169" y="218" class="small">Call age.Validate(user.Age)</text>

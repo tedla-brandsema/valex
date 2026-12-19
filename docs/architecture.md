@@ -1,49 +1,56 @@
 # Valex architecture
 
-Valex separates the rules that decide whether a value is valid from the
-mechanism that selects which rules to run. In Go code, the caller chooses
-a validator and passes it a value. With optional struct tags, the caller
-chooses a registry and Tagex finds the rules declared on each field.
+The programmatic API is the foundation of Valex. You can use it alone,
+then opt into ready-made validators, struct tags or HTTP form handling
+where each helps.
 
-The root package supports both approaches. Two independent packages supply
-ready-made rules and HTTP form handling. An application can use either,
-both, or just the root package with its own rules.
+## Introduction
 
-## Package structure
+A rule that compares the start and end of a booking needs both times.
+It doesn't need to know whether the change came from a web form, a file
+or another Go function. Keeping the rule independent of its input source
+lets every caller enforce the same policy.
 
-![The validators and forms packages each import valex and Tagex. The root package imports Tagex.](assets/dependencies.svg)
-
-- **`valex`** defines the [value validation interface](../validator.go),
-  manages [registries for tagged fields](../tag.go) and exposes
-  [field errors](../errors.go). It imports neither the catalog nor `net/http`.
-- **`valex/validators`** implements [reusable rules](../validators/validators.go).
-  The application chooses which ones to call or register. Importing the
-  package leaves the registry unchanged.
-- **`valex/forms`** [binds request data](../forms/form.go) to Go fields and
-  maps errors to HTTP status codes. It can use any registered directive,
-  including one supplied by the application.
-- **Tagex** is the external [module dependency](../go.mod) that provides
-  the directive interface, field traversal, parameter binding and hooks.
-  The form binder also uses its parameter parser for `field` tags.
-
-The arrows show imports. A direct validation call can run entirely in Go
-code you supply, even though the root package imports Tagex for tag support.
+Valex expresses that separation through a small interface. Your code
+provides a rule, and the caller decides when to check a value and what
+to do if the check fails.
 
 ## How rules run
 
 ### Programmatic validation
 
-A `Validator[T]` has one method, `Validate(T) error`. The caller supplies
-the value and receives the rule's error, with `nil` indicating success.
-Because `T` can be a whole struct, a rule can compare fields without
-modifying the type or registering anything.
+The [core interface](../validator.go) has one method, `Validate(T) error`.
+You choose `T`. It can be a single value or a complete record.
+`ValidatorFunc[T]` adapts an ordinary Go function to this interface.
+Call `Validate` to check a value without storing it, or pass the same
+rule to `ValidatedValue[T]` to guard updates.
 
-`ValidatorFunc[T]` adapts a function to that interface. `ValidatedValue[T]`
-uses the same interface to guard assignment. Its `Set` method calls the
-validator before writing, so a failed update preserves the previous value.
-The application controls when checks run and how to combine their errors.
+Follow a proposed change through the [booking example](cookbook.md#keep-the-last-valid-value).
+
+1. The caller passes a booking from 09:00 to 11:00 to `Set`. The rule
+   returns `nil`, so Valex stores the booking.
+2. The caller proposes 14:00 to 13:00. `Set` passes the complete proposal
+   to the same rule. The rule returns an error because the end precedes
+   the start.
+3. `Set` returns the error before assignment. `Get` still returns the
+   original 09:00 to 11:00 booking.
+
+That is the entire call path. The rule runs without field traversal,
+registration or request parsing.
+
+### Ready-made validators
+
+The optional [validators package](../validators/validators.go) supplies
+implementations of the same interface. You can replace a hand-written
+integer check with `IntRangeValidator`, pass it to `ValidatedValue[int]`
+or [combine it with another rule](cookbook.md#combine-checks-in-go).
+All three are direct Go calls. Importing the package registers nothing.
 
 ### Tag-based validation
+
+Opt into tag processing when you want Valex to find rules on fields
+for you. Call `ValidateStruct` or `ValidateStructAll` explicitly.
+Passing the same record to a `ValidatorFunc` simply calls your function.
 
 A `Registry` owns a Tagex tag named `val`. Registration associates a
 directive name with an implementation in that registry. Package-level
@@ -55,15 +62,39 @@ and `tagex.ProcessStructAll` respectively. Tagex walks the fields, resolves
 directive names, binds parameters and calls `Handle`. Valex exposes the
 resulting error types and provides `FieldErrors` to index failures by path.
 
-A tag directive implements `tagex.Directive[T]`. That contract is independent
-of `Validator[T]`. The built-in directives implement both, so they can share
-the same checks between the two paths. The [generic validators](programmatic.md#ready-made-validators)
-only need the direct interface.
+A tag directive implements `tagex.Directive[T]`. You can
+[write one without the catalog](cookbook.md#add-a-rule-for-pairs-of-seats).
+Catalog directives implement both `tagex.Directive[T]` and
+`valex.Validator[T]`, so you can reuse a check across the two paths.
+The [generic validators](programmatic.md#ready-made-validators) only
+implement the direct interface.
+
+### HTTP forms
+
+The optional [forms package](../forms/form.go) can stop after converting
+text to Go values. Use `forms.Bind` with `field` tags, then pass the
+result to your existing Go function. Choose `forms.Validate` or
+`forms.ValidateAll` when you also want the [tag validation pass](#two-phases-of-a-form).
+
+## Package structure
+
+![The optional validators and forms packages import valex and Tagex independently. The root valex package contains the core API and optional tag support.](assets/dependencies.svg)
+
+The arrows show Go imports. The root package imports neither
+`valex/validators` nor `valex/forms`. You decide whether to import
+either of them. They also work independently of one another.
+
+The [registry implementation](../tag.go) lives in the root package
+alongside the [core API](../validator.go). That explains why Go fetches
+[Tagex](../go.mod) even for a program that never reads a tag.
+Your own program needs no Tagex import to call `Validate` or `Set`.
 
 ## One age rule, two entry points
 
-The [two signup programs](quick-start.md) apply the same inclusive range
-to a user's age. Follow the arrows to see where the two calls meet.
+Suppose a signup record has an age of 200 and your program accepts ages
+from 0 through 120. Both [signup programs](validating-records.md) opt
+into the catalog. Only one also uses tags. Follow the arrows to see
+where the calls meet.
 
 ![Go code calls Validate directly. Tagex calls the registered directive’s Handle method, which delegates to the same Validate method.](assets/packages.svg)
 
@@ -76,6 +107,10 @@ Tagex reads the bounds from `val:"rangeint,min=0,max=120"`. The
 
 ## Which rules run?
 
+A registry holds the available directives. The caller owns the record.
+When a directive writes a new value, the next check sees that change
+directly on the record. Valex keeps no backup.
+
 For tagged structs, extra tags passed to the registry run before `val` on
 each field. Within a tag, directives run from left to right. A failure
 ends that field's chain. First-error mode stops the walk, while accumulated
@@ -83,7 +118,7 @@ mode continues with other fields. Earlier mutations remain in either mode.
 
 ![Trimming a padded two-letter name before the length rule rejects it. A failed chain stops there. Accumulated validation continues to the next field.](assets/execution.svg)
 
-The catalog supplies checks. A custom mutation can first change the input.
+A custom directive can change the input before a catalog rule sees it.
 For example, trimming `"  ab  "` before checking a minimum of three leaves
 two bytes and fails. Checking the raw input first passes, even though
 the subsequent trim leaves the same two bytes. Decide which value

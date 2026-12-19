@@ -1,7 +1,18 @@
 # Programmatic validation
 
-`T` can be any Go type, including a struct with no tags. You decide
-which values to check. Valex calls one method without looking up directives.
+The core `valex` package lets you check values, compare fields and guard
+updates with your own Go functions. You can use it without the validator
+catalog, struct tags or HTTP forms.
+
+## Introduction
+
+Some rules describe a relationship. A booking can start and end on
+valid dates and still finish before it starts. Giving a validator the
+whole booking lets it compare both values in a single call.
+
+A validator can accept any Go type `T`. The following reference
+fragments use the interface from `valex`. See the [Quickstart](quick-start.md)
+for a complete program with imports.
 
 ```go
 type Validator[T any] interface {
@@ -9,13 +20,13 @@ type Validator[T any] interface {
 }
 ```
 
-A `nil` error means the value is valid. Everything else in this page is built on
-that one method.
+Return `nil` to accept the value. Return an error to explain why it
+failed. No registration is needed.
 
 ## ValidatorFunc
 
 `ValidatorFunc[T]` adapts a plain function to `Validator[T]`, so you don't need a
-named type for a one-off rule:
+named type for a one-off rule.
 
 ```go
 nonEmpty := valex.ValidatorFunc[string](func(s string) error {
@@ -30,16 +41,32 @@ err := nonEmpty.Validate("") // "must not be empty"
 
 ## Validate a whole struct
 
-Use `ValidatorFunc[User]` to check an existing model without changing its
-definition. A single function can read more than one field. For example,
-a booking validator can compare the end time with the start time. The
-[untagged signup example](quick-start.md#programmatic-validation) shows how
-to reuse catalog rules and wrap their errors with field names.
+Here the booking must occupy a positive interval. `After` rejects
+equal times as well as a reversed interval.
+
+```go
+type Booking struct {
+	Start time.Time
+	End   time.Time
+}
+
+check := valex.ValidatorFunc[Booking](func(b Booking) error {
+	if !b.End.After(b.Start) {
+		return errors.New("end must be after start")
+	}
+	return nil
+})
+```
+
+Call `check.Validate(booking)` before saving the record. The
+[booking recipe](cookbook.md#keep-the-last-valid-value) uses whole hours
+to demonstrate the same rule when an existing record changes.
 
 ## ValidatedValue
 
-`ValidatedValue[T]` wraps a value behind its validator: `Set` stores the value
-only if it passes, and leaves the previous value untouched on failure.
+Use `ValidatedValue[T]` when a rejected update must leave the last
+accepted value available. The [Quickstart](quick-start.md)
+checks the error from each call to `Set`.
 
 ```go
 positive := valex.ValidatorFunc[int](func(n int) error {
@@ -48,34 +75,45 @@ positive := valex.ValidatorFunc[int](func(n int) error {
 	}
 	return nil
 })
-
 v := valex.ValidatedValue[int]{Validator: positive}
-v.Set(42)        // nil; stored
-v.Set(-1)        // "must be positive"; not stored
-fmt.Println(v.Get()) // 42
 ```
 
-`Set` returns `ErrNoValidator` if no `Validator` is configured. `Get` returns the
-stored value and `String` formats it with `%v`.
+After `v.Set(42)` succeeds, `v.Set(-1)` returns the rule's error and
+`v.Get()` still returns 42. A missing validator causes `Set` to return
+`valex.ErrNoValidator`. Before the first successful assignment, `Get`
+returns the zero value of `T`, which may itself fail your rule.
+`String` formats the stored value with `%v`.
 
-`ValidatedValue` is an **in-memory guard**, not a serialization type. The stored
-value is unexported and a decoder has no way to supply the `Validator`, so it
-does not round-trip through `encoding/json`. Decode JSON into plain fields first. Pass the decoded
-value to your validator, or use [ValidateStruct](struct-tags.md) if you
-chose to declare rules on the fields.
+Assignment follows Go's usual copying rules. If the stored value contains
+a slice, map or pointer, another reference can change its contents
+without calling `Set`. Copy shared data when you need independent values.
+Synchronize concurrent reads and writes yourself.
+
+The stored field is private. JSON can't restore it or reconstruct the
+validator. Decode into a plain value, then call `Set` to check it.
 
 ## MustValidate
 
-`MustValidate` validates and returns the value, or **panics** if it fails. Use it
-for values you treat as invariants — config parsed at startup, test fixtures —
-where an invalid value is a programming error, not a runtime condition:
+`MustValidate` returns the value on success and panics on failure.
+Reserve it for invariants such as a fixed port in a test fixture.
+For user input, call `Validate` and handle the error.
 
 ```go
-inRange := &validators.IntRangeValidator{Min: 1, Max: 65535}
+inRange := valex.ValidatorFunc[int](func(port int) error {
+	if port < 1 || port > 65535 {
+		return errors.New("port outside 1 through 65535")
+	}
+	return nil
+})
 port := valex.MustValidate(8080, inRange) // returns 8080, or panics
 ```
 
 ## Ready-made validators
+
+If you prefer an existing check, import the optional
+`github.com/tedla-brandsema/valex/validators` package. The
+[signup example](validating-records.md#programmatic-validation) uses
+three of its rules without tags.
 
 You can call every built-in [catalog rule](struct-tags.md#the-catalog)
 directly. Set its fields in Go. Use a pointer when passing a rule as a
@@ -83,9 +121,9 @@ directly. Set its fields in Go. Use a pointer when passing a rule as a
 
 `valex/validators` also provides three generic validators for direct use.
 
-- `CmpRangeValidator[T cmp.Ordered]` — inclusive `[Min, Max]` range for any ordered type.
-- `NonZeroValidator[T]` — the value is not its zero value.
-- `CompositeValidator[T cmp.Ordered]` — runs several validators in order, returning the first failure.
+- `CmpRangeValidator[T cmp.Ordered]` checks the inclusive `[Min, Max]` range for any ordered type.
+- `NonZeroValidator[T]` rejects the zero value of its type.
+- `CompositeValidator[T cmp.Ordered]` runs several validators in order, returning the first failure.
 
 ```go
 ageOK := validators.CmpRangeValidator[int]{Min: 0, Max: 120}

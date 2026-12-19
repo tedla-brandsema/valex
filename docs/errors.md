@@ -1,113 +1,125 @@
 # Errors
 
-With [programmatic validation](programmatic.md), your validator decides
-what error to return. `ValidatorFunc.Validate` passes it through unchanged.
-`ValidatedValue.Set` returns that same error on rejection and returns
-`valex.ErrNoValidator` if the validator is missing.
+A core validator returns the error your Go code supplies. The optional
+tag and form integrations add information about where a failure occurred.
+
+## Introduction
+
+With [programmatic validation](programmatic.md), you decide how to
+describe a rejected value. `ValidatorFunc.Validate` returns your
+function's error unchanged. `ValidatedValue.Set` passes that error
+back and keeps the previous value. If you haven't supplied a validator,
+`Set` returns `valex.ErrNoValidator`.
+
+You can handle your own errors with the usual Go tools. If your rule
+returns a sentinel error, check it with `errors.Is`. The types below
+apply when you opt into field processing.
 
 ## Tag and form errors
 
-`ValidateStruct` and the `valex/forms` helpers return structured, typed errors so
-callers can inspect *where* and *why* validation failed rather than matching
-strings. Use `errors.As` to reach a concrete type and `errors.Is` / `Unwrap` to
-follow the chain.
+An email field can fail because the address is malformed or because
+the program never registered its email rule. Asking the person to
+retype the address only helps in the first case.
+
+For tagged records, `errors.As` can find a specific error type inside
+a wrapped failure. Use `errors.Is` for a known sentinel such as
+`forms.ErrFieldRequired`. The fragments below assume `err` holds the
+result of the validation call.
 
 ## Re-exported types
 
-The typed errors come from tagex, but valex **re-exports** them as type aliases,
-so you inspect failures without importing `tagex`:
+Valex exposes Tagex error types as aliases. For example, a
+`*valex.ConversionError` and a `*tagex.ConversionError` represent the same
+type. You only need the Valex import to identify it.
 
-```go
-err := valex.ValidateStruct(&User{ /* ... */ })
-
-var conv *valex.ConversionError
-if errors.As(err, &conv) {
-	// A directive parameter could not be converted.
-}
-```
-
-A `*valex.ConversionError` and a `*tagex.ConversionError` are the *same* type;
-only the import path differs.
-
-| Type | Returned when |
+| Type | Meaning |
 | --- | --- |
-| `ProcessError` | any failure while processing a field (carries `Stage`, field path, directive, param) |
-| `TagError` | a tag's processing failed (carries the tag key) |
-| `HandleError` | a directive's `Handle` rejected the value |
-| `HookError` | a `Before`/`Success`/`Failure` hook returned an error |
-| `UnknownDirectiveError` | a tag named a directive that wasn't registered |
-| `DirectiveParseError` | a tag value omitted the directive name |
-| `ParamParseError` | a tag arg isn't a `key=value` pair |
-| `MissingParamError` | a required parameter was absent |
-| `ParamConflictError` | a `param` sets both `required` and `default` |
-| `ConversionError` | a parameter value couldn't be converted to the field type |
-| `UnsupportedParamTypeError` | a `param` field has an unsupported type |
-| `TypeMismatchError` | a directive was applied to a field of the wrong type |
-| `FieldAccessError` | a field value couldn't be read |
-| `FieldSetError` | a `MutMode` result couldn't be written back |
-
-`ErrNoValidator` is valex's own sentinel — returned by `ValidatedValue.Set` when
-no `Validator` is configured. The rest are the re-exported tagex types.
+| `ProcessError` | Carries the stage, field path, directive, parameter and cause when available |
+| `TagError` | Identifies the tag whose processing failed |
+| `HandleError` | The directive's `Handle` returned an error |
+| `HookError` | A `Before`, `Success` or `Failure` hook returned an error |
+| `InvalidTargetError`, `NilTagError`, `MaxDepthError` | Invalid target, nil tag or traversal depth exceeded |
+| `EmptyDirectiveNameError`, `DuplicateDirectiveError` | A registration used a blank or previously registered name |
+| `UnknownDirectiveError` | This registry has no directive with the requested name |
+| `DirectiveParseError`, `ParamParseError` | Missing directive name or malformed parameter |
+| `MissingParamError`, `ParamConflictError` | A required parameter is missing or conflicts with a default |
+| `ConversionError`, `UnsupportedParamTypeError` | Converting a directive parameter failed or its type is unsupported |
+| `TypeMismatchError` | The directive expects a different field type |
+| `FieldAccessError`, `FieldSetError` | Reading a field or writing a result failed |
 
 ## The shape of a validation failure
 
 `ValidateStruct` wraps a failed `val` directive in a `*TagError` (carrying the
-tag key) around a `*ProcessError` (carrying the field path and directive):
+tag key) around a `*ProcessError` (carrying the field path and directive). The [tagged signup program](validating-records.md#tag-based-validation)
+produces this failure for an age of 200.
 
-```
+```text
 tag "val" error: directive processing field "Age" directive "rangeint": value 200 is out of range [0, 120]
 ```
 
-Reach into it for the parts you need:
+You can record the location without copying submitted values into a log.
 
 ```go
 var pe *valex.ProcessError
 if errors.As(err, &pe) {
-	log.Printf("field=%s directive=%s: %v", pe.FieldPath, pe.Directive, pe.Cause)
+	log.Printf("field=%s directive=%s", pe.FieldPath, pe.Directive)
 }
 ```
 
-`Stage` reports which phase failed. valex re-exports the stage constants
+`Stage` reports which phase failed. Valex re-exports the stage constants
 `StageInput`, `StagePre`, `StageDirective`, `StageParam`, `StagePost` and `StageStruct`.
 
 ## Distinguishing a rejected value from a wiring bug
 
-A directive's `Handle` rejecting a value is wrapped in `*HandleError` — a *domain*
-failure (the input is invalid), as opposed to a `*TypeMismatchError` or
-`*FieldSetError`, which are programming mistakes. Branch on it to decide whether
-to surface the error to a user or treat it as an internal bug:
+An unknown directive usually means a missing registration or a typo.
+A `HandleError` tells you the directive ran. Its cause may be a rejected
+value, a misconfigured rule or a failure inside a custom check.
 
 ```go
-var he *valex.HandleError
-if errors.As(err, &he) {
-	return badRequest(he)   // a rule fired: tell the user
+var unknown *valex.UnknownDirectiveError
+var handled *valex.HandleError
+switch {
+case errors.As(err, &unknown):
+	log.Print("check the directive name and registry")
+case errors.As(err, &handled):
+	log.Print("inspect the rule's cause")
 }
-return internalError(err)   // wrong field type / unsettable field: fix the code
 ```
+
+Use feedback you wrote for known failures. Raw errors can include the
+input itself. If a custom rule wraps a sentinel, use `errors.Is` to
+recognize it. Try [a missing registration and its repair](cookbook.md#isolate-a-rule-set).
 
 ## Collecting every field error
 
-`ValidateStruct` stops at the first failure. To gather *all* of them — to show
-every invalid field at once — use `ValidateStructAll`, which returns an
-`errors.Join` of the per-field errors (still typed, still reachable with
-`errors.As`), and `FieldErrors` to turn that into a map:
+`ValidateStruct` stops at the first failure. `ValidateStructAll` joins
+failures across fields. A [chain](struct-tags.md#chaining-directives)
+still stops at its first failing directive. Calling `errors.As` once on
+a joined error finds only the first matching cause.
+
+For a record like the tagged `User` in the Quickstart, examine paths in
+the order you want to display them.
 
 ```go
 if err := valex.ValidateStructAll(&user); err != nil {
-	for field, fe := range valex.FieldErrors(err) {
-		log.Printf("%s: %v", field, fe)
+	fields := valex.FieldErrors(err)
+	for _, path := range []string{"Name", "Email", "Age"} {
+		if fields[path] != nil {
+			fmt.Println(path, "needs attention")
+		}
 	}
 }
 ```
 
-The map keys are struct field paths — the same `ProcessError.FieldPath` values
-(`Email`, `Items[2].SKU`), not display names. Field-less errors (such as
-`*InvalidTargetError`) are omitted, so `err != nil` stays authoritative.
-`valex/forms` builds on this to also fold in binding errors — see
-[forms.md](forms.md#every-error-at-once).
+With `Name: "Al"`, a valid address and `Age: 200`, the loop reports both
+`Name` and `Age`. The map retains the first validation failure for each
+Go path, including nested paths such as `Items[2].SKU`. An invalid target
+has no field path. Use the original error to decide whether validation
+succeeded even when the map is empty.
 
 ## Forms
 
-`valex/forms` wraps validation and binding failures in `*forms.Error`, which adds
-an HTTP status code. It unwraps to the same re-exported types, so all the
-`errors.As` patterns above still work — see [forms.md](forms.md#errors).
+For a request, pass the combined call's error to `forms.FieldErrors`.
+It includes conversion and required-field errors from binding. These can
+be missing from `valex.FieldErrors` alone. See [HTTP status and field
+precedence](forms.md#errors).

@@ -1,146 +1,175 @@
 # HTTP forms
 
-`valex/forms` binds `net/http` request values into a struct, then validates the
-struct's `val` tags. It is a separate package so the core engine never imports
-`net/http` — programs that only validate in code or by tag don't pull it in.
+The optional `valex/forms` package converts submitted text to Go values.
+You can apply your own Go rule to those values or opt into tag validation.
 
-To bind request values without running validation directives, use `forms.Bind` and
-pass the populated struct to [your own validator](programmatic.md). The `field` tag
-controls binding independently of the optional `val` rules.
+## Introduction
 
-The combined helpers use two tags.
+An age of `abc` and an age of `16` can both fail an adult signup form,
+but they call for different feedback. The first can't be read as a
+number. The second can, so a minimum age rule can explain why it fails.
 
-- `field` maps a struct field to a request key and controls binding.
-- `val` (the engine's tag) validates the bound value.
+If your application already has Go values, you can pass them straight
+to a [core validator](programmatic.md). For form text, choose how much
+work to give the forms package.
+
+- [Bind values](#binding-without-an-http-handler) with `forms.Bind`.
+  The `field` tag tells the binder which key to read. You can then call
+  your own rule without a catalog, `val` tags or directive registration.
+- [Bind and validate](#validate) with `forms.Validate` or `forms.ValidateAll`.
+  These calls also run the `val` directives you registered. You can
+  supply your own directives or choose them from the optional catalog.
+
+The following handler uses both tags and the catalog. For a complete
+local program, [compare both kinds of error](cookbook.md#report-form-errors)
+or [send a form body](cookbook.md#validate-a-post-request).
+
+## Validate
+
+This handler accepts a screen name and an email address. Register the
+two rules once at startup. Create a fresh destination for each request
+so that a missing value can't retain data from a previous submission.
 
 ```go
 type Signup struct {
 	Name  string `field:"name"  val:"min,size=3"`
 	Email string `field:"email" val:"email"`
 }
-```
 
-## Validate
+func init() {
+	valex.MustRegisterDirective(&validators.MinLengthValidator{})
+	valex.MustRegisterDirective(&validators.EmailValidator{})
+}
 
-`forms.Validate` parses the request, binds it, validates it, and returns `nil` or
-a `*forms.Error` carrying an HTTP status code:
-
-```go
 func handler(w http.ResponseWriter, r *http.Request) {
 	var in Signup
 	if err := forms.Validate(r, &in); err != nil {
 		http.Error(w, "Invalid form", forms.Status(err))
 		return
 	}
-	// ... use in
+	w.WriteHeader(http.StatusNoContent)
 }
 ```
 
-Binding reads from `request.ParseForm`, which merges the POST body **and** the
-URL query string, so GET requests with query parameters work too. The directives
-referenced by your `val` tags must be registered first (see
-[struct-tags.md](struct-tags.md#registering-directives)).
+`forms.Validate` calls `r.ParseForm`. It reads `r.Form`, which includes
+URL query values and, for a URL-encoded POST, body values too. If the
+same key appears in both, the default limit of one value can reject it.
+If you want only the parsed body, check the error from `r.ParseForm()`
+and pass `r.PostForm` to [Bind](#binding-without-an-http-handler).
 
-To validate against an isolated [registry](struct-tags.md#registries) instead of
-the global default — for test isolation, or two differently-configured form
-validators in one process — use `ValidateWith` (or `NewWith` for the reusable
-`Validator`); both still return a `*forms.Error` with its status code:
-
-```go
-err := forms.ValidateWith(r, &in, reg) // reg is a *valex.Registry
-```
+Use `forms.ValidateWith(r, &in, reg)` to select a [private registry](struct-tags.md#registries).
+To reuse the parsed values, call `forms.New(r)` or `forms.NewWith(r, reg)`
+and check the parse error first. The constructors return that error
+directly. On success, use the returned validator's `Validate(&in)`
+or `ValidateAll(&in)` method.
 
 ## The field tag
 
-The first token is the request key; the rest are `key=value` options:
-
-| Option | Default | Description |
-| --- | --- | --- |
-| *(key)* | field name | request key to read |
-| `max` | `1` | maximum number of submitted values for this key |
-| `required` | `false` | report `ErrFieldRequired` when the value is missing or empty |
-| `default` | — | value to bind when the field is missing or empty |
-
-The examples below describe the current checkout. Empty positional keys
-and status handling for invalid configuration were corrected after v0.3.0.
-See [Unreleased](../CHANGELOG.md#unreleased).
-
-Leave the positional key empty to use the Go field name: `field:""` binds from
-that field's name, while `field:",max=2"` uses the field name and applies the
-option.
+Give the request key first, followed by comma-separated options.
 
 ```go
 type Search struct {
-	Q      string   `field:"q,required=true"`
-	Tags   []string `field:"tag,max=5"`
-	Page   int      `field:"page,default=1"`
+	Q    string   `field:"q,required=true"`
+	Tags []string `field:"tag,max=5"`
+	Page int      `field:"page,default=1"`
 }
 ```
+
+For `q=go&tag=api&tag=web`, binding sets `Q` to `"go"`, `Tags` to
+`[]string{"api", "web"}` and `Page` to `1`.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| First token | Use an explicit key on v0.3.0 | Select the request key. Untagged fields don't receive values directly. |
+| `max` | `1` | Limit the number of submitted values for this key. Use a positive integer. |
+| `required` | `false` | Return `forms.ErrFieldRequired` for a missing value. Takes precedence over a default. |
+| `default` | None | Convert the supplied fallback when the optional value is missing. Otherwise leave the field unchanged. |
+
+An absent key, an empty list or an empty **first** string counts as
+missing. With `tag=&tag=go` the later value won't rescue the first one.
+For a present key within the limit, a scalar takes the first value and
+a slice receives all values. The binder supports strings, booleans,
+integers, floats, pointers and slices. It visits exported fields inside
+nested structs and existing non-nil struct pointers.
+
+**Version difference.** On v0.3.0 write `field:"Page"` to read `Page`.
+The [checkout](../CHANGELOG.md#unreleased) also accepts `field:""`
+and `field:",max=2"` to infer the Go field name.
 
 ## Binding without an HTTP handler
 
-`forms.Bind` binds a `url.Values` into a struct using `field` tags only — no
-parsing, no validation — for use outside a request:
+When you already have `url.Values`, use `forms.Bind` with a pointer to a
+struct. For the `Search` type above, this fragment produces the same
+values as the query example.
 
 ```go
-err := forms.Bind(&in, url.Values{"name": {"Gopher"}})
+var in Search
+err := forms.Bind(&in, url.Values{"q": {"go"}, "tag": {"api", "web"}})
 ```
 
-`forms.New(r)` returns a `*Validator` you can call `Validate` on repeatedly if
-you want to separate parsing from validation.
+`Bind` stops at the first error and skips validation. Check `err` before
+calling [a rule in Go](programmatic.md) or `valex.ValidateStruct(&in)`.
+Earlier assignments can survive a binding error.
 
 ## Errors
 
-`Validate` and `ValidateAll` wrap every failure in `*forms.Error`:
+The combined validation calls return `nil` or a `*forms.Error`.
+`StatusCode()` gives its HTTP status, `Error()` the message and
+`Unwrap()` the cause. `forms.Status(err)` lets you get the status
+without a type assertion.
 
-| Method | Returns |
+| Outcome | Status |
 | --- | --- |
-| `Error()` | the wrapped message |
-| `Unwrap()` | the underlying error (for `errors.As` / `errors.Is`) |
-| `StatusCode()` | the HTTP status |
+| Success | 200 |
+| Failed request parsing | 400 |
+| Missing required input, conversion failure or too many submitted values | 422 |
+| A `*valex.TagError`, including a missing directive | 422 |
 
-`forms.Status(err)` maps errors to a status: **422** for field-level problems —
-a validation failure (`*valex.TagError`) or a binding failure caused by submitted
-input (a value that can't convert to the field type, too many values, a missing
-required field) — and **400** for a request that couldn't be parsed or invalid
-`field` tag configuration (syntax, parameters, `max`, or `default`). A
-configuration error takes precedence when `ValidateAll` joins it with
-field-level failures; otherwise a field-level error remains 422 when a neighbor
-also fails. Because the wrapped errors are the types [valex re-exports](errors.md),
-inspect them with `errors.As` without importing `tagex`.
+A 422 alone doesn't tell you who can fix the problem. Inspect the
+[underlying cause](errors.md#distinguishing-a-rejected-value-from-a-wiring-bug)
+before selecting a message.
+
+**Version difference.** On v0.3.0 a nonpositive `max` checked against
+submitted input or a default that fails conversion can produce 422.
+The checkout treats invalid `field` configuration as 400 and omits the
+configuration error from the field map. This status takes priority even
+when another field has an input error.
 
 ### Every error at once
 
-`Validate` stops at the first failure. To report everything wrong with a
-submission, use `ValidateAll` (or `ValidateAllWith`) with `FieldErrors`:
+Use `forms.ValidateAll` or `forms.ValidateAllWith` to collect independent
+problems. Pass the returned error directly to `forms.FieldErrors`.
+For the signup handler above, replace the `if` block with this fragment
+to identify the inputs to highlight on the form.
 
 ```go
 if err := forms.ValidateAll(r, &in); err != nil {
-	for field, fe := range forms.FieldErrors(err) {
-		fmt.Printf("%s: %v\n", field, fe)
+	fields := forms.FieldErrors(err)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(forms.Status(err))
+	fmt.Fprintln(w, "Check your signup details.")
+	for _, path := range []string{"Name", "Email"} {
+		if fields[path] != nil {
+			fmt.Fprintln(w, "Check the", path, "field.")
+		}
 	}
+	return
 }
 ```
 
-`FieldErrors` merges binding *and* validation failures into a map keyed by struct
-field path (`Name`, `Address.Zip` — not the request key; translate when
-rendering). When a field fails both — e.g. `age=abc` on an `int` with a range
-rule — the binding error wins, since "not a number" is the actionable message.
-Request-level and configuration errors are omitted, so keep `err` itself
-authoritative and render the map on top.
+The map uses Go field paths such as `Name` or `Address.Zip`. Translate
+these to the input names used on your form. If a field fails in both
+phases, the binding error wins. The [signup example](cookbook.md#report-form-errors)
+shows why. A request can fail without a field path, so always use the
+returned error to decide whether to accept the submission.
 
 ## Lifecycle hooks
 
-The [Tagex hooks](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/hooks.md)
-surround the validation pass. Request parsing and binding happen earlier.
-A failed `Before` returns immediately. Field processing errors reach
-`Failure`. A successful pass can invoke `Success`.
+[Tagex hooks](https://github.com/tedla-brandsema/tagex/blob/v0.5.0/docs/hooks.md)
+surround validation. A failed `Before` stops the pass. Field processing
+errors reach `Failure`. A successful pass can invoke `Success`.
 
-**Only save a submission after the form call returns nil.** `Validate`
-stops at a binding failure. `ValidateAll` can still validate a partially
-bound struct and call `Success` while a binding error remains. The form
-then returns an error. The same distinction applies to the registry variants.
-
-See [the two phases](architecture.md#two-phases-of-a-form) and the
-[executable lifecycle example](../forms/example_hooks_test.go). That example
-uses the first-error path. Its persistence hook assumes binding succeeded.
+**Save only after the form call returns nil.** `Validate` stops at a
+binding failure. `ValidateAll` can run `Success` on a partially bound
+struct and still return a binding error. See the [two phases](architecture.md#two-phases-of-a-form)
+and the [first-error hook example](../forms/example_hooks_test.go).

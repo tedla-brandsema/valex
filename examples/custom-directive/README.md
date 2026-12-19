@@ -1,12 +1,12 @@
-# custom-directive
+# Add a rule for pairs of seats
 
-Extend the `val` tag with a directive of your own. A directive is any
-`tagex.Directive[T]` — implement `Name`, `Mode`, and `Handle` for the field type
-you handle, then register it with `valex.RegisterDirective`.
+Register an even-number rule. Four seats pass and three fail.
 
-```bash
+With Go 1.22 or later, run this command from the Valex repository root.
+
+```sh
 go run ./examples/custom-directive
 ```
 
-The `even` directive accepts only even ints: `Seats: 4` passes, `Seats: 3` fails.
-See [docs/struct-tags.md](../../docs/struct-tags.md#custom-directives).
+See the [walkthrough](../../docs/cookbook.md#add-a-rule-for-pairs-of-seats)
+for setup, expected output and a change to try.

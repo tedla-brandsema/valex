@@ -1,46 +1,43 @@
 # Valex overview
 
-Struct tags are optional. A struct is a Go value, so you can pass it
-directly to a validator just as you would an integer or a string.
-Choose where to express your rules.
+Valex lets you write a rule once in Go and reuse it wherever your
+program accepts or changes data. The core API works on its own.
+Ready-made validators, struct tags and HTTP forms are optional.
 
-| I want to… | Use |
-| --- | --- |
-| Check a value or a whole record in Go | [Validator or ValidatorFunc](programmatic.md) |
-| Keep the previous value when an update fails | [ValidatedValue.Set](programmatic.md#validatedvalue) |
-| Declare rules on fields and stop at the first error | [ValidateStruct](struct-tags.md) |
-| Collect field failures from tags | [ValidateStructAll](errors.md#collecting-every-field-error) |
-| Bind HTTP input before running my own checks | [forms.Bind](forms.md) |
-| Bind HTTP input and run tag rules | [forms.Validate or forms.ValidateAll](forms.md) |
+## Introduction
 
-## Learn
+A check that protects new records can be easy to overlook when you add
+an import or an editor. If each part of the program has its own version
+of the rule, a change in one place can leave the others accepting data
+they should reject.
 
-Check three users [with plain Go](quick-start.md#programmatic-validation)
-or [with struct tags](quick-start.md#tag-based-validation). Compare where the
-age bounds are defined and who adds the field name to an error.
+The core of Valex is a small programmatic API. You decide what makes a
+value valid and express that decision in a Go function. You can pass
+the same rule to every part of your program that needs it. A rule can
+check a single value or compare fields across a whole record, even when
+another package defines the type.
 
-## Reference
+You can ask the rule whether a value is acceptable. You can also give
+the rule to Valex to guard a stored value. Every update then goes
+through the same check, and a failed update leaves the last accepted
+value in place.
 
-- [Programmatic validation](programmatic.md) covers guarded assignment and generic validators.
-- [Struct tags](struct-tags.md) covers registration, isolated registries, chaining and the [directive catalog](struct-tags.md#the-catalog).
-- [Forms](forms.md) defines binding, status mapping and field precedence.
-- [Errors](errors.md) explains how to inspect a cause and locate its field.
-- [Go API](https://pkg.go.dev/github.com/tedla-brandsema/valex) lists exported signatures.
+## What you can add
 
-Reference fragments focus on a single operation. See the [complete programs](../examples/README.md)
-for imports and setup.
+Choose each feature independently, according to the work it saves you.
 
-## Cookbook
+- **Ready-made validators** save you from writing common checks. You
+  can call them directly alongside your own rules.
+- **Struct tags** let you declare rules beside the fields they govern.
+  Valex finds those fields and identifies which ones failed. You can
+  supply your own directives or choose them from the catalog.
+- **HTTP forms** turn submitted text into Go values. You can pass
+  the result to your own function or ask Valex to run tagged checks
+  and collect feedback for the person filling in the form.
 
-[Choose a task](cookbook.md) to isolate rules, normalize input, protect a
-stored value, write a custom directive or return form feedback.
+## Where to go next
 
-## Architecture
-
-[Explore the package structure](architecture.md), the two validation paths and the boundary between HTTP binding and validation.
-
-## Versions
-
-The [installation command](../README.md#installation) pins v0.3.0. This
-checkout includes [additional fixes](../CHANGELOG.md#unreleased). The guides
-call out behavior that differs. Tagex v0.5.0 is the dependency in [go.mod](../go.mod).
+- [Quickstart](quick-start.md) protects a working setting using only the core API.
+- [Architecture](architecture.md) explains how the optional features fit around the core.
+- [Cookbook](cookbook.md) has independent examples of checking a whole record, combining rules, cleaning input and reporting form errors.
+- [API reference](reference.md) shows which package and call you need for each task.

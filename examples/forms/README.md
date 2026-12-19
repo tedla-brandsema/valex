@@ -1,16 +1,12 @@
-# forms
+# Validate a POST request
 
-Bind an `net/http` request into a struct with `field` tags, then validate its
-`val` tags. `forms.Validate` returns a `*forms.Error` carrying an HTTP status
-code — 422 for validation failures. The example uses `httptest` so it runs
-without a server.
+Submit three forms in memory. A short name and a malformed email each yield HTTP 422.
 
-```bash
+With Go 1.22 or later, run this command from the Valex repository root.
+
+```sh
 go run ./examples/forms
 ```
 
-The first submission passes; the others fail on a too-short name and an invalid
-email, each rejected with HTTP 422. See [docs/forms.md](../../docs/forms.md).
-
-For an advanced flow that normalizes input and persists on success using the
-lifecycle hooks, see `Example_lifecycleHooks` in `forms/example_hooks_test.go`.
+See the [walkthrough](../../docs/cookbook.md#validate-a-post-request)
+for setup, expected output and a change to try.

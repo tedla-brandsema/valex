@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 510" role="img" aria-labelledby="title description">
-  <title id="title">How the packages fit together</title>
+  <title id="title">Core API and optional features</title>
   <desc id="description">Arrows point to imported packages. The optional validators and forms packages each import valex and Tagex. The root valex package imports Tagex. Neither optional package depends on the other.</desc>
   <style>
     text { font: 18px sans-serif; fill:#183044; text-anchor:middle }
@@ -16,21 +16,21 @@
   </defs>
   <rect width="640" height="510" rx="18" fill="#f3f6fa"/>
   <text x="30" y="36" class="label" style="text-anchor:start">VALEX  /  ARCHITECTURE  /  IMPORTS</text>
-  <text x="30" y="74" class="title" style="text-anchor:start">How the packages fit together</text>
+  <text x="30" y="74" class="title" style="text-anchor:start">Core API and optional features</text>
   <text x="30" y="108" class="small" style="text-anchor:start">Each arrow points to a package the source imports.</text>
   <rect x="24" y="136" width="284" height="108" rx="12" fill="#ffffff" stroke="#94a9bb"/>
   <text x="166" y="168" class="code">valex/validators</text>
-  <text x="166" y="199">Ready-made rules</text>
-  <text x="166" y="223">and composition</text>
+  <text x="166" y="199">Optional catalog</text>
+  <text x="166" y="223">Checks and composition</text>
   <rect x="332" y="136" width="284" height="108" rx="12" fill="#ffffff" stroke="#94a9bb"/>
   <text x="474" y="168" class="code">valex/forms</text>
-  <text x="474" y="199">HTTP binding</text>
-  <text x="474" y="223">and error reporting</text>
+  <text x="474" y="199">Optional forms</text>
+  <text x="474" y="223">Binding and feedback</text>
   <path class="arrow" d="M204 244V285"/>
   <path class="arrow" d="M436 244V285"/>
   <rect x="116" y="289" width="408" height="82" rx="12" fill="#dce8f9" stroke="#88a8da"/>
   <text x="320" y="321" class="code">valex</text>
-  <text x="320" y="350">Value validation and tag registries</text>
+  <text x="320" y="350">Core API and optional tag integration</text>
   <path class="arrow" d="M320 371V409"/>
   <path class="arrow" d="M66 244V450H112"/>
   <path class="arrow" d="M574 244V450H528"/>

@@ -1,14 +1,12 @@
-# validate-struct
+# Check a record with tags
 
-Register directives from the `valex/validators` catalog, then validate a struct
-with the `val` tag. The first user passes; the others fail on a too-short name
-and an out-of-range age. The error carries the tag key, field path, and directive
-name.
+Register the three rules used by the User struct. See which tag and directive rejected each invalid record.
 
-```bash
+With Go 1.22 or later, run this command from the Valex repository root.
+
+```sh
 go run ./examples/validate-struct
 ```
 
-See [docs/quick-start.md](../../docs/quick-start.md),
-[docs/struct-tags.md](../../docs/struct-tags.md), and
-[docs/errors.md](../../docs/errors.md).
+See the [walkthrough](../../docs/validating-records.md#tag-based-validation)
+for setup, expected output and a change to try.

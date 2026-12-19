@@ -1,8 +1,8 @@
 // Chained applies several directives to one field by separating them with ';'.
 // They run left to right and each MutMode result feeds the next, so this trims a
-// username, lowercases it, then enforces a maximum length — in that order. The
-// length check comes from the valex/validators catalog; trim and lower are
-// custom MutMode directives.
+// username, lowercases it, then enforces a maximum length. The length
+// check comes from the valex/validators catalog. The trim and lower directives
+// use MutMode to write their results back.
 package main
 
 import (

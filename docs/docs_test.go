@@ -3,6 +3,7 @@ package docs_test
 import (
 	"encoding/xml"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,14 +66,24 @@ func TestPublishedBlocks(t *testing.T) {
 	user, userOutput := example(t, "validate-struct")
 	signup, signupOutput := example(t, "signup")
 	untagged, untaggedOutput := example(t, "untagged")
-	direct, programmatic := example(t, "programmatic")
+	direct, directOutput := example(t, "programmatic")
+	booking, bookingOutput := example(t, "booking")
 	_, chained := example(t, "chained")
 	_, custom := example(t, "custom-directive")
 	_, forms := example(t, "forms")
+	seats, seatsOutput := example(t, "seats")
+	registries, registriesOutput := example(t, "registries")
 	pages := map[string]map[string]string{
-		"../README.md":   {"direct": direct, "catalog": "### int\n" + strings.TrimRight(tables, "\n")},
-		"quick-start.md": {"untagged": untagged, "untagged-output": untaggedOutput, "struct": user, "struct-output": userOutput},
-		"cookbook.md":    {"signup": signup, "signup-output": signupOutput, "programmatic": programmatic, "chained": chained, "custom": custom, "forms": forms},
+		"../README.md":          {"direct": direct, "catalog": "### int\n" + strings.TrimRight(tables, "\n")},
+		"quick-start.md":        {"direct": direct, "direct-output": directOutput},
+		"validating-records.md": {"untagged": untagged, "untagged-output": untaggedOutput, "struct": user, "struct-output": userOutput},
+		"cookbook.md": {
+			"signup": signup, "signup-output": signupOutput,
+			"booking": booking, "booking-output": bookingOutput,
+			"chained": chained, "custom": custom, "forms": forms,
+			"seats": seats, "seats-output": seatsOutput,
+			"registries": registries, "registries-output": registriesOutput,
+		},
 	}
 	for path, blocks := range pages {
 		src := read(t, path)
@@ -80,6 +91,9 @@ func TestPublishedBlocks(t *testing.T) {
 			t.Fatalf("%s: unexpected block count", path)
 		}
 		want := src
+		if path == "cookbook.md" {
+			want = numberRecipes(t, src)
+		}
 		for id, body := range blocks {
 			start := "<!-- valex:" + id + " -->\n"
 			head, rest, found := strings.Cut(want, start)
@@ -102,6 +116,80 @@ func TestPublishedBlocks(t *testing.T) {
 	}
 }
 
+func numberRecipes(t *testing.T, src string) string {
+	t.Helper()
+	intro, rest, ok := strings.Cut(src, "<!-- recipes -->")
+	_, rest, end := strings.Cut(rest, "<!-- /recipes -->")
+	if !ok || !end {
+		t.Fatal("missing cookbook contents marker")
+	}
+	number := regexp.MustCompile("(?m)^---\n\n[*][*]Example [0-9]+ of [0-9]+[*][*]\n\n")
+	rest = number.ReplaceAllString(rest, "")
+	recipes := strings.Split(rest, "\n## ")
+	if len(recipes) < 2 || strings.TrimSpace(recipes[0]) != "" {
+		t.Fatal("expected recipe headings")
+	}
+	recipes = recipes[1:]
+	var out strings.Builder
+	out.WriteString(intro + "<!-- recipes -->\n## Find an example\n\n")
+	for i, recipe := range recipes {
+		title, _, _ := strings.Cut(recipe, "\n")
+		fmt.Fprintf(&out, "%d. [%s](#%s)\n", i+1, title, headingID(title))
+	}
+	out.WriteString("<!-- /recipes -->")
+	for i, recipe := range recipes {
+		fmt.Fprintf(&out, "\n\n---\n\n**Example %d of %d**\n\n## %s", i+1, len(recipes), strings.TrimSpace(recipe))
+	}
+	return out.String() + "\n"
+}
+
+func headingID(title string) string {
+	return strings.ReplaceAll(regexp.MustCompile("[^a-z0-9 -]").ReplaceAllString(strings.ToLower(title), ""), " ", "-")
+}
+
+// The quickstart and first recipe use only the core API and standard library.
+func TestCoreExamples(t *testing.T) {
+	for _, name := range []string{"programmatic", "booking"} {
+		cmd := exec.Command("go", "list", "-f", "{{range .Imports}}{{println .}}{{end}}", "./examples/"+name)
+		cmd.Dir = ".."
+		imports, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range strings.Fields(string(imports)) {
+			if strings.Contains(path, ".") && path != "github.com/tedla-brandsema/valex" {
+				t.Errorf("%s: unexpected import %s", name, path)
+			}
+		}
+	}
+}
+
+// Keep each download and its checked output in the intended exercise.
+func TestLessonInputs(t *testing.T) {
+	const base = "https://raw.githubusercontent.com/tedla-brandsema/valex/fd20f65b24dda8318eb92904a502d3724b5f843a/examples/"
+	for _, tc := range []struct{ page, heading, download, output string }{
+		{"quick-start.md", "Programmatic validation", "programmatic", "direct-output"},
+		{"validating-records.md", "Programmatic validation", "untagged", "untagged-output"},
+		{"validating-records.md", "Tag-based validation", "validate-struct", "struct-output"},
+		{"cookbook.md", "Keep the last valid value", "", "booking-output"},
+		{"cookbook.md", "Combine checks in Go", "", "seats-output"},
+		{"cookbook.md", "Isolate a rule set", "", "registries-output"},
+		{"cookbook.md", "Normalize a username", "chained", "chained"},
+		{"cookbook.md", "Add a rule for pairs of seats", "custom-directive", "custom"},
+		{"cookbook.md", "Report form errors", "signup", "signup-output"},
+		{"cookbook.md", "Validate a POST request", "forms", "forms"},
+	} {
+		_, rest, found := strings.Cut(read(t, tc.page), "\n## "+tc.heading+"\n")
+		body, _, _ := strings.Cut(rest, "\n## ")
+		if !found || !strings.Contains(body, "<!-- valex:"+tc.output+" -->") {
+			t.Errorf("%s: missing exercise or wrong output", tc.heading)
+		}
+		if tc.download != "" && strings.Count(body, "]("+base+tc.download+"/main.go)") != 1 {
+			t.Errorf("%s: expected one download for %s", tc.heading, tc.download)
+		}
+	}
+}
+
 // The project uses relative inline Markdown links and simple heading anchors.
 func TestLocalLinks(t *testing.T) {
 	root, err := filepath.Abs(".")
@@ -114,7 +202,7 @@ func TestLocalLinks(t *testing.T) {
 	}
 	link := regexp.MustCompile(`\]\(([^ )]+)\)`)
 	heading := regexp.MustCompile(`(?m)^#+ (.+)$`)
-	punctuation := regexp.MustCompile("[^a-z0-9 -]")
+
 	seen := map[string]bool{}
 	count := 0
 	examplePages, err := filepath.Glob(filepath.Join(root, "..", "examples", "*", "README.md"))
@@ -148,8 +236,7 @@ func TestLocalLinks(t *testing.T) {
 			}
 			found := false
 			for _, h := range heading.FindAllStringSubmatch(read(t, path), -1) {
-				id := punctuation.ReplaceAllString(strings.ToLower(h[1]), "")
-				if strings.ReplaceAll(id, " ", "-") == anchor {
+				if headingID(h[1]) == anchor {
 					found = true
 					break
 				}

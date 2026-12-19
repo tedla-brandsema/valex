@@ -1,8 +1,12 @@
-# Signup
+# Report form errors
 
-Run `go run ./examples/signup` from the repository root. The same isolated
-registry handles three requests in both validation modes. Field paths print
-in alphabetical order so map iteration cannot change the output.
+Compare the errors reported by two validation modes on identical requests. Field names print in alphabetical order.
 
-See the [walkthrough](../../docs/cookbook.md#report-form-errors) for the
-difference between a failed conversion and an out-of-range value.
+With Go 1.22 or later, run this command from the Valex repository root.
+
+```sh
+go run ./examples/signup
+```
+
+See the [walkthrough](../../docs/cookbook.md#report-form-errors)
+for setup, expected output and a change to try.
